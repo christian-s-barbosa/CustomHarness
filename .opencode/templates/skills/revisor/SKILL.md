@@ -38,6 +38,7 @@ Cada critério com condição **objetiva** de PASS/FAIL:
 | Completude | todo requisito da spec coberto | seções/edge cases faltando |
 | Consistência | sem contradição interna | seção A diz X, B diz não-X |
 | Técnico | compila/roda; lógica sã | erro de sintaxe/lógica |
+| Segurança | sem vulnerabilidades óbvias, segredos expostos ou bypass de validação/autorização | input não validado, segredo hardcoded, permissão ausente, vazamento de PII |
 
 ## Prompt do revisor
 
