@@ -13,9 +13,12 @@ primitivos do opencode (agentes, skills, templates, scripts).
 ## Componentes
 
 - **Agentes:** `orquestrador` (analisa e consolida os projetos) + subagentes.
-- **Skills:** `criar-projeto`, `vault-obsidian`, `sync`, `ui-ux-pro-max`,
+- **Skills:** `criar-projeto`, `vault-obsidian`, `sync`, `eng-studio`, `ui-ux-pro-max`,
   `revisor` (verificação adversarial), `verificar` (verificação determinística),
   `git-flow`, entre outras.
+- **EngStudio (`eng-studio/`):** bancada visual HTML interativa multi-projeto
+  (canvas C4/fluxos/ERD, APIs/DTOs, protótipos de telas HTML, notas e chat ao
+  vivo com a CLI).
 - **Templates:** fases de engenharia (8), progressão (estudo), andamento (dev),
   conceitos, specs (SDD), design, bugs, patterns.
 - **Scripts:** `gerar-index.ps1` (índice do vault), `recalcular-estado.py`
@@ -26,6 +29,7 @@ primitivos do opencode (agentes, skills, templates, scripts).
 
 ```
 .opencode/     agentes, skills, scripts e templates (molde canônico)
+eng-studio/    bancada visual HTML multi-projeto (--project <Nome>)
 doc/vault/     vault do orquestrador (base de conhecimento consolidada)
 opencode.json  config (default_agent: orquestrador)
 ```

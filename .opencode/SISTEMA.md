@@ -115,6 +115,20 @@ O sistema reduz esse espaço com **spec**, **rigor** e **rastreabilidade**.
 - **Motivo:** security by design desde a arquitetura com verificação mecânica e
   semântica por feature.
 
+### D-16 — EngStudio como bancada visual multi-projeto (telas HTML + diagramas)
+- **Contexto:** ler apenas Markdown denso dificulta validar visualmente fluxos,
+  arquitetura, contratos e principalmente a aparência/navegação das telas antes
+  da Fase 5.
+- **Decisão:** promover `eng-studio/` para ferramenta canônica única do workspace
+  (skill `eng-studio`), parametrizada por `--project <Nome>` lendo dados isolados
+  em `<projeto>/doc/eng-studio/` (`stages.json`, `data/*.json` e protótipos
+  reais em `screens/*.html`), mantendo `doc/vault/` como fonte da verdade do
+  protocolo de rigor.
+- **Descartou:** duplicar `server.js`/UI em cada projeto ou substituir o vault
+  Markdown por JSONs.
+- **Motivo:** visualização interativa e validação precoce de telas HTML com
+  fonte única de código do estúdio e rastreabilidade preservada no vault.
+
 ## O que ainda é dúvida
 
 - **Cerimônia:** o custo por sessão ainda pode ser alto.

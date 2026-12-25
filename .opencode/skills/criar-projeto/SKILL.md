@@ -79,22 +79,34 @@ Os documentos de fase (`engenharia-software/0N-*.md`) seguem o molde canônico e
 `.opencode/templates/fases/` (`esqueleto-fase.md` + `fase-0N-*.md`) — ver a skill
 `vault-obsidian`.
 
-### 2.3 Skills do projeto
+### 2.3 EngStudio (`doc/eng-studio`)
+
+Crie o esqueleto da bancada visual do projeto (sem duplicar o servidor — o
+motor único fica em `eng-studio/` na raiz do workspace):
+- Pastas: `<nome>/doc/eng-studio/data/` e `<nome>/doc/eng-studio/screens/`.
+- Copie `.opencode/templates/eng-studio/stages.json` para
+  `<nome>/doc/eng-studio/stages.json`, substituindo `{{NOME}}` e `{{PROPOSITO}}`
+  (e ajustando `preset` para `backend` ou `lean` se não houver front-end).
+- Adicione `**/.inbox-signal.json`, `**/.cli-state.json` e `*.tmp` no
+  `.gitignore` do projeto (quando existir).
+
+### 2.4 Skills do projeto
 
 Copie os moldes de `.opencode/templates/skills/` para `<nome>/.opencode/skills/`:
 - **comuns (ambos os tipos):** `git-flow` (versionamento), `revisor` (verificação adversarial), `verificar` (verificação determinística).
 - **`estudo`:** `encerrar-sessao`, `diagnostico-inicial`, `retrospectiva-fase`.
 - **`desenvolvimento`:** `registrar-andamento`.
 
-Copie também a skill **`ui-ux-pro-max`** de `.opencode/skills/ui-ux-pro-max/` para
-`<nome>/.opencode/skills/ui-ux-pro-max/` (UI/UX — sistema visual).
+Copie também do workspace para `<nome>/.opencode/skills/`:
+- **`ui-ux-pro-max`** de `.opencode/skills/ui-ux-pro-max/` (UI/UX — sistema visual);
+- **`eng-studio`** de `.opencode/skills/eng-studio/` (bancada visual e telas HTML via `--project <nome>`).
 
-### 2.4 Sub-agente (só `desenvolvimento`)
+### 2.5 Sub-agente (só `desenvolvimento`)
 
 Copie `.opencode/templates/agentes/fase-engenharia.md` para
 `<nome>/.opencode/agent/fase-engenharia.md`.
 
-### 2.5 Marcador de tipo
+### 2.6 Marcador de tipo
 
 Copie `.opencode/templates/projeto/marcador.md` para `<nome>/.opencode/projeto.md`,
 substituindo `<projeto>` pelo nome e `tipo:` pelo tipo escolhido.
@@ -108,5 +120,5 @@ iniciais sugeridas.
 
 - Crie o projeto **somente** depois de coletar todas as respostas da entrevista
   (uma por vez, sem assumir).
-- O `doc/vault` **vai pro git junto com o projeto** (backup/versionamento).
+- O `doc/vault` e o `doc/eng-studio` **vão pro git junto com o projeto** (backup/versionamento), mantendo estados voláteis (`.inbox-signal.json`, `.cli-state.json`) fora do git.
 - Não crie commits nem inicialize git automaticamente.

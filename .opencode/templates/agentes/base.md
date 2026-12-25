@@ -37,6 +37,9 @@ Regras:
   seguindo o molde `.opencode/templates/fases/` (`esqueleto-fase.md` +
   `fase-0N-*.md`), **encadear** com a anterior/próxima (seção `## Navegação`) e
   **regenerar o índice** (`gerar-index.ps1`).
+- **Visualização interativa / telas HTML (opcional):** para revisar diagramas e
+  protótipos HTML navegáveis das telas antes da Fase 5, use a skill
+  **`eng-studio`** (dados em `doc/eng-studio/`, servidor único do workspace).
 
 ## Fluxo por Feature (spec-first)
 

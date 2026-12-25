@@ -1,0 +1,92 @@
+{
+  "projectName": "{{NOME}}",
+  "description": "{{PROPOSITO}}",
+  "preset": "full",
+  "updatedAt": "YYYY-MM-DDT00:00:00.000Z",
+  "presets": {
+    "full": {
+      "label": "Completo (7 etapas)",
+      "stages": ["requirements", "flows", "architecture", "data-model", "api-contracts", "wireframes", "execution"]
+    },
+    "backend": {
+      "label": "Backend / API (6 etapas)",
+      "stages": ["requirements", "flows", "architecture", "data-model", "api-contracts", "execution"]
+    },
+    "lean": {
+      "label": "Enxuto / MVP (3 etapas)",
+      "stages": ["requirements", "architecture", "execution"]
+    }
+  },
+  "stages": [
+    {
+      "id": "requirements",
+      "title": "Requisitos & Escopo",
+      "shortTitle": "Requisitos",
+      "page": "/pages/requirements.html",
+      "mode": "structured",
+      "enabled": true,
+      "status": "draft",
+      "description": "Problema, objetivos, RF, RNF (incl. Segurança, Acessibilidade e SEO), RN e fora de escopo."
+    },
+    {
+      "id": "flows",
+      "title": "Fluxos & Comportamento",
+      "shortTitle": "Fluxos",
+      "page": "/pages/flows.html",
+      "mode": "canvas",
+      "enabled": true,
+      "status": "draft",
+      "description": "Fluxos principais de usuário, estados de erro e cenários de abuso."
+    },
+    {
+      "id": "architecture",
+      "title": "Arquitetura, ADRs, Segurança & SEO",
+      "shortTitle": "Arquitetura",
+      "page": "/pages/architecture.html",
+      "mode": "canvas",
+      "enabled": true,
+      "status": "draft",
+      "description": "Diagrama C4, ADRs, Arquitetura de UI/UX/A11y/SEO (D-14) e Arquitetura de Segurança (D-15)."
+    },
+    {
+      "id": "data-model",
+      "title": "Modelagem de Dados (ERD)",
+      "shortTitle": "Dados (ERD)",
+      "page": "/pages/data-model.html",
+      "mode": "canvas",
+      "enabled": true,
+      "status": "draft",
+      "description": "Entidades, relacionamentos, índices, TTLs e armazenamento de arquivos."
+    },
+    {
+      "id": "api-contracts",
+      "title": "APIs & Contratos (DTOs)",
+      "shortTitle": "APIs & DTOs",
+      "page": "/pages/api-contracts.html",
+      "mode": "structured",
+      "enabled": true,
+      "status": "draft",
+      "description": "Rotas HTTP/SSR/SSE, Request/Response DTOs e códigos de erro padronizados."
+    },
+    {
+      "id": "wireframes",
+      "title": "UI, DESIGN.md & Telas HTML",
+      "shortTitle": "Telas HTML",
+      "page": "/pages/wireframes.html",
+      "mode": "canvas",
+      "enabled": true,
+      "status": "draft",
+      "description": "Mapa de telas e protótipos HTML navegáveis (screens/*.html) alinhados ao DESIGN.md."
+    },
+    {
+      "id": "execution",
+      "title": "Plano, Tarefas & Testes",
+      "shortTitle": "Execução",
+      "page": "/pages/execution.html",
+      "mode": "structured",
+      "enabled": true,
+      "status": "draft",
+      "description": "Quebra spec-first por feature e cobertura de testes, segurança, A11y e SEO."
+    }
+  ]
+}
