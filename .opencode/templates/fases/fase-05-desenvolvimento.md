@@ -11,9 +11,10 @@ verificar → revisar → documentar).
 
 **Convenções**
 | Convenção | Regra | Motivo | Status | Origem |
+> Inclua convenções de **código seguro** (validação na borda, sem segredos hardcoded, tratamento seguro de erros) e, se houver front-end, padrões de semântica/acessibilidade e SEO.
 
 **CI / feedback do dev**
-- build + lint + testes unitários automáticos a cada push.
+- build + lint + testes unitários + **audit de dependências / SAST e varredura de segredos** automáticos a cada push.
 
 ## O miolo (varia por formato)
 
@@ -51,7 +52,7 @@ verificar → revisar → documentar).
 
 - [ ] convenções registradas e seguidas
 - [ ] features implementadas conforme o design (ou desvio registrado com motivo)
-- [ ] CI (build + lint + testes unitários) rodando
+- [ ] CI (build + lint + testes unitários + checagens de segurança/segredos) rodando
 - [ ] rastreamento feature → RF → módulo preenchido
 - [ ] todo item com Origem rastreável (rigor)
 - [ ] nenhum item sem suporte na auditoria (rigor)

@@ -16,7 +16,8 @@ secundário.
 
 **Requisitos Não Funcionais (RNF)** — mensuráveis
 | ID | Categoria | Requisito | Critério (medida) | Prioridade | Status | Origem |
-> Categorias: Desempenho, Segurança, Disponibilidade, Usabilidade, Acessibilidade, Custo, Durabilidade
+> Categorias: Desempenho, Segurança, Disponibilidade, Usabilidade, Acessibilidade, SEO, Custo, Durabilidade.
+> Inclua em **Segurança** requisitos de privacidade/dados sensíveis (ex.: LGPD) e em **SEO** metas de descoberta/indexação quando houver presença web pública.
 
 **Regras de negócio (RB)**
 | ID | Regra | Status | Origem |

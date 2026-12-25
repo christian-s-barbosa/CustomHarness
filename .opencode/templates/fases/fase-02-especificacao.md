@@ -20,13 +20,14 @@ RF-01:
 
 **Medidas por RNF**
 | RNF | Categoria | Medida (limiar) | Como medir | Status | Origem |
+> Inclui critérios concretos de **Acessibilidade** (ex.: nível WCAG), **SEO** (ex.: indexação/Core Web Vitals, se aplicável) e **Segurança** (ex.: controle de acesso, rate limit, privacidade).
 
 **Fluxos de usuário (UX)**
-| Fluxo | Jornada (passos) | Critério de usabilidade | Status | Origem |
-> Wireframes de baixa fidelidade podem ser referenciados (opcional).
+| Fluxo | Jornada (passos) | Critério de usabilidade / acessibilidade | Status | Origem |
+> Wireframes de baixa fidelidade e mapa de páginas/conteúdos indexáveis (SEO, se aplicável) podem ser referenciados aqui.
 
-**Cenários de exceção/erro**
-- ex.: fonte indisponível, token expirado, entrada inválida.
+**Cenários de exceção, erro e abuso (segurança)**
+- ex.: fonte indisponível, token expirado, entrada inválida, tentativa de acesso não autorizado, abuso de requisições.
 
 **Dependências e priorização**
 - o que depende de quê; ordem de implementação.
@@ -35,8 +36,8 @@ RF-01:
 
 - [ ] cada RF com critérios de aceite em Dado/Quando/Então
 - [ ] cada RNF com medida verificável (limiar + como medir)
-- [ ] fluxos de usuário principais levantados, com critério de usabilidade
-- [ ] cenários de exceção levantados
+- [ ] fluxos de usuário principais levantados, com critério de usabilidade/acessibilidade (se aplicável)
+- [ ] cenários de exceção, erro e abuso (segurança) levantados
 - [ ] nenhuma decisão de tecnologia no documento
 - [ ] todo item com Origem rastreável (rigor)
 - [ ] nenhum item sem suporte na auditoria (rigor)

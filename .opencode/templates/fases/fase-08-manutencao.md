@@ -26,12 +26,16 @@ Aqui, apenas referencie:
 **Saúde do sistema (feedback)**
 - métricas de uso, erros, feedback de usuário (rastreia o monitoramento da Fase 7).
 
+**Segurança contínua (dependências e CVEs)**
+- revisão periódica de vulnerabilidades em dependências (audit/Dependabot), rotação de secrets e resposta a incidentes/CVEs.
+
 ## Definição de pronto (estado saudável)
 
 - [ ] bugs conhecidos registrados e priorizados
 - [ ] evoluções rastreadas ao feedback (e à fase de origem)
 - [ ] changelog atualizado
 - [ ] débito técnico visível e priorizado
+- [ ] dependências e alertas de segurança (CVEs) revisados periodicamente
 - [ ] todo item com Origem rastreável (rigor)
 - [ ] nenhum item sem suporte na auditoria (rigor)
 - [ ] usuário validou item a item (rigor)
