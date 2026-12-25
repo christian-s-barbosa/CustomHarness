@@ -114,6 +114,10 @@ suas propriedades (`backgroundColor`, `textColor`, `rounded`, `padding`...).
 ## Acessibilidade
 - Contraste ≥ 4.5:1 no texto; foco visível; rótulos/`aria`; navegação por teclado.
 
+## SEO *(se aplicável)*
+- Hierarquia única de headings (`h1`–`h6`), HTML semântico, `alt` descritivo em
+  imagens e dimensões reservadas (evitar CLS) + carregamento eficiente de fontes.
+
 ## Rastreia
 - Decisões: [[...]]
-- Fase: [[engenharia-software/04-design-de-modulos]]
+- Fases: [[engenharia-software/03-arquitetura]] · [[engenharia-software/04-design-de-modulos]]
