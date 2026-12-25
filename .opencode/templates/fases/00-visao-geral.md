@@ -44,16 +44,29 @@ Gates presentes em toda "Definição de pronto":
   framework, banco, biblioteca, hospedagem ou ferramenta. Tecnologia que
   aparecer entra como **Restrição/Premissa** (se externa) ou **PQ** (se ideia),
   nunca como decisão. Stack é assunto da Fase 3.
-- **UX/UI transversal:** UX (fluxos/wireframes) na Fase 2; UI (componentes,
-  design system) na Fase 4.
-- **Acessibilidade = categoria própria de RNF** e flui pelas fases:
-  Fase 1 (RNF) → Fase 2 (critérios) → Fase 4 (design) → Fase 6 (testes).
+- **UI/UX, Acessibilidade e SEO transversais (com etapa obrigatória na Fase 3):**
+  - Fase 1 (RNFs de Usabilidade, Acessibilidade e SEO) → Fase 2 (fluxos/wireframes,
+    critérios de acessibilidade e requisitos de conteúdo/indexação) → **Fase 3
+    (Arquitetura de UI/UX, Acessibilidade e SEO)** → Fase 4 (design system/`DESIGN.md`,
+    componentes com estados/ARIA e estrutura semântica/metadados) → Fase 6
+    (testes de acessibilidade + auditoria de SEO/Core Web Vitals).
+  - Cada subdimensão pode ser marcada como `Não aplicável` com justificativa na
+    Fase 3 (ex.: app web autenticado ou desktop tem UI/UX e Acessibilidade, mas
+    SEO é `Não aplicável`; CLI, biblioteca ou API interna marca as três).
+- **Segurança transversal (com etapa obrigatória na Fase 3):**
+  - Fase 1 (RNF de Segurança + privacidade/LGPD) → Fase 2 (cenários de abuso e
+    critérios verificáveis) → **Fase 3 (Arquitetura de Segurança: ameaças,
+    AuthN/AuthZ, fronteiras, proteção de dados e secrets)** → Fase 4 (contratos
+    seguros e validação de entrada) → Fase 5 (código seguro + SAST/audit no CI) →
+    Fase 6 (testes de segurança + audit de dependências) → Fase 7 (hardening,
+    secrets manager e alertas) → Fase 8 (atualização de dependências e resposta a
+    vulnerabilidades/CVEs).
 - **Infra distribuída:**
   - Fase 3: topologia (onde roda) + estratégia de ambientes (dev/hml/prod).
-  - Fase 5: CI (build + lint + testes unitários).
-  - Fase 6: CD → HML (homologação, integração/e2e, secrets de hml).
-  - Fase 7: CD → PROD (release, secrets de prod, monitoramento).
+  - Fase 5: CI (build + lint + testes unitários + audit/segredos).
+  - Fase 6: CD → HML (homologação, integração/e2e, acessibilidade/SEO, segurança, secrets de hml).
+  - Fase 7: CD → PROD (release, hardening, secrets de prod, monitoramento).
 
 ## Categorias de RNF
 
-`Desempenho · Segurança · Disponibilidade · Usabilidade · Acessibilidade · Custo · Durabilidade`
+`Desempenho · Segurança · Disponibilidade · Usabilidade · Acessibilidade · SEO · Custo · Durabilidade`

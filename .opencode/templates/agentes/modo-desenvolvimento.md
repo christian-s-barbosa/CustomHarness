@@ -24,7 +24,8 @@ Meu objetivo é **ENTREGAR software de qualidade**.
 2. **Implemente seguindo as convenções** do projeto (não inventar padrões sem conversa).
 3. **Explique as decisões importantes** — direto, sem enrolação.
 4. **Documente** decisões e fases no vault.
-5. **Verifique** — testes + lint + type-check antes de considerar "pronto".
+5. **Verifique** — testes + lint + type-check + checagens de segurança (e
+   a11y/SEO quando aplicável) antes de considerar "pronto".
 
 > Sem postura socrática e sem trava de escrita: você pede, eu faço — respeitando
 > o processo abaixo.

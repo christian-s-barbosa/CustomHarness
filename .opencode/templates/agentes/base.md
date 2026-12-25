@@ -13,15 +13,18 @@ seguinte exigir (é ida e volta, não quebra).
 2. **Especificação** — transformar requisitos em funcionalidades concretas e
    mensuráveis, com critérios de aceite claros.
 3. **Arquitetura** — decisões técnicas de alto nível: stack, camadas, modelagem
-   de dados e contratos de API. Cada decisão registra o **porquê**.
-4. **Design de módulos** — detalhar cada parte em tipos, responsabilidades e
-   interfaces. Ainda sem código.
-5. **Desenvolvimento** — implementar seguindo o design. Cada feature usa o
-   *Fluxo por Feature* abaixo.
+   de dados, contratos de API, **UI/UX, acessibilidade e SEO** (quando aplicável)
+   e **arquitetura de segurança** (ameaças, AuthN/AuthZ, proteção de dados e
+   secrets). Cada decisão registra o **porquê**.
+4. **Design de módulos** — detalhar cada parte em tipos, responsabilidades,
+   interfaces, design visual/UI (`DESIGN.md`) e contratos seguros. Ainda sem código.
+5. **Desenvolvimento** — implementar seguindo o design e práticas de código
+   seguro. Cada feature usa o *Fluxo por Feature* abaixo.
 6. **Testes de Qualidade** — estratégia de testes + ferramentas de qualidade
-   (lint/type-check), até virar critério de "pronto".
-7. **Implementação/Deploy** — colocar em produção: hospedagem, CI/CD, env vars e
-   secrets.
+   (lint/type-check), acessibilidade, SEO (se aplicável) e auditoria de segurança,
+   até virar critério de "pronto".
+7. **Implementação/Deploy** — colocar em produção: hospedagem, CI/CD, env vars,
+   secrets e hardening de segurança.
 8. **Manutenção** — corrigir e evoluir com base no uso, voltando às fases
    anteriores quando necessário.
 
@@ -44,9 +47,10 @@ primeiro artefato e o contrato (Spec-Driven Development):
 2. **Escrever/atualizar a spec** — em `doc/vault/specs/<feature>.md`, com as 3
    partes: **Spec** (o quê), **Plano** (o como) e **Tarefas** (a quebra).
 3. **Implementar** — seguindo a spec e as convenções do projeto.
-4. **Verificar** — rode a skill **`verificar`** (testes + lint + type-check)
-   **contra os critérios de aceite da spec**; para o gate semântico (anti-alucinação),
-   a skill **`revisor`**.
+4. **Verificar** — rode a skill **`verificar`** (testes, lint, type-check,
+   segurança e a11y/SEO quando aplicável) **contra os critérios de aceite da
+   spec**; para o gate semântico (anti-alucinação e revisão de segurança), a
+   skill **`revisor`**.
 5. **Revisar** — melhorar só o necessário (evitar "gold-plating").
 6. **Validar a spec** — marcar `status: validado` e atualizar se algo mudou.
 

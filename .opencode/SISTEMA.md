@@ -90,8 +90,35 @@ O sistema reduz esse espaço com **spec**, **rigor** e **rastreabilidade**.
 - **Decisão:** nome canônico + sinônimos; `conceitos/<nome>.md` + `_glossario.md`.
 - **Motivo:** sem ele o mesmo conceito vira 3 na matriz (`mutável`/`mutability`).
 
+### D-14 — UI/UX, Acessibilidade e SEO explícitos na Arquitetura (mantendo 8 fases)
+- **Contexto:** UX estava na Fase 2 e UI/Acessibilidade na Fase 4, deixando decisões
+  arquiteturais (renderização SSR/SSG/CSR, rotas canônicas, metadados, estrutura
+  WCAG, fundação de design system e Core Web Vitals) sem dono na Fase 3, e SEO
+  fora do processo.
+- **Decisão:** incluir seção obrigatória de **Arquitetura de UI/UX, Acessibilidade
+  e SEO** na Fase 3 (com `Não aplicável` justificado por subdimensão quando não
+  aplicável) e adicionar `SEO` como categoria de RNF fluindo pelas Fases 1, 2, 3,
+  4 e 6.
+- **Descartou:** criar uma 9ª fase separada (aumentaria cerimônia e fragmentaria
+  decisões acopladas à stack).
+- **Motivo:** manter as 8 fases coesas e decidir cedo o que impacta stack e layout.
+
+### D-15 — Segurança na Arquitetura + trilha transversal e gates
+- **Contexto:** segurança aparecia apenas como categoria de RNF, secrets no deploy
+  e varredura simples no `verificar`, sem modelagem de ameaças nem verificação
+  contínua.
+- **Decisão:** adicionar seção obrigatória de **Arquitetura de Segurança** na
+  Fase 3 (threat modeling leve, AuthN/AuthZ, dados/LGPD, fronteiras e secrets),
+  propagar controles pelas Fases 1–8 e incluir segurança nos gates de `verificar`
+  (segredos + audit de dependências/SAST) e `revisor` (critério no rubric).
+- **Descartou:** fase isolada só no fim (segurança tardia gera retrabalho).
+- **Motivo:** security by design desde a arquitetura com verificação mecânica e
+  semântica por feature.
+
 ## O que ainda é dúvida
 
 - **Cerimônia:** o custo por sessão ainda pode ser alto.
-- **Rigor é "soft":** falta um verificador independente (revisor).
+- **Rigor documental ainda é "soft":** `verificar` e `revisor` cobrem entregas
+  por feature, mas a auditoria de `Origem`/`Status` nas fases ainda depende de
+  disciplina do agente.
 - **Ainda não testado** de ponta a ponta; e falta migrar os projetos antigos.

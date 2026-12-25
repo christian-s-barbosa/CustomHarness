@@ -30,6 +30,7 @@ atualizado: YYYY-MM-DD
 - ...
 
 ### Requisitos não funcionais
+<!-- Cobrir quando aplicável: Segurança (AuthZ/validação/PII), Acessibilidade, SEO e Desempenho. -->
 - ...
 
 ### Contratos (API/banco)
