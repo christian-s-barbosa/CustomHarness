@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI &amp; Wireframes — EngStudio</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">UI &amp; Wireframes</span>
+          <select class="select compact" id="stage-status-select">
+            <option value="draft">Rascunho</option>
+            <option value="in_progress">Em progresso</option>
+            <option value="review">Em revisão</option>
+            <option value="approved">Aprovada</option>
+          </select>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" id="open-preview-top-btn">👁 Visualizar Página Gerada</button>
+          <button class="btn" id="open-notes-btn">
+            Notas CLI <span class="badge amber" id="notes-count-badge" style="display:none">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="canvas-layout">
+        <div class="canvas-stage" id="canvas-stage">
+          <div class="canvas-toolbar">
+            <button class="btn sm primary" id="add-screen-btn">+ Nova Tela</button>
+            <span style="width:1px;height:20px;background:var(--border)"></span>
+            <button class="btn sm" id="btn-connect-mode">↗ Fluxo de Navegação</button>
+            <button class="btn sm" id="btn-layout">Organizar</button>
+            <button class="btn sm" id="btn-fit">Ajustar</button>
+            <button class="btn sm" id="btn-zout">−</button>
+            <span class="badge mono" id="zoom-label">100%</span>
+            <button class="btn sm" id="btn-zin">+</button>
+          </div>
+          <div class="canvas-world" id="canvas-world">
+            <svg class="canvas-edges-svg" id="canvas-svg"></svg>
+          </div>
+          <div class="canvas-hint">
+            Mapa de Telas · Clique em "👁 Visualizar" em qualquer tela para ver a página HTML gerada ou a página real
+          </div>
+        </div>
+        <aside class="inspector" id="inspector"></aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Page Preview Modal -->
+  <div class="preview-modal" id="preview-modal">
+    <div class="preview-dialog">
+      <div class="preview-bar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <select class="select compact" id="preview-screen-select"></select>
+          <div class="tabs" id="preview-mode-tabs">
+            <button class="tab-btn active" data-pmode="generated">Protótipo Gerado</button>
+            <button class="tab-btn" data-pmode="live">Página Real (URL)</button>
+            <button class="tab-btn" data-pmode="code">Código HTML</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <div class="tabs" id="preview-device-tabs">
+            <button class="tab-btn active" data-device="desktop">Desktop</button>
+            <button class="tab-btn" data-device="tablet">Tablet</button>
+            <button class="tab-btn" data-device="mobile">Mobile</button>
+          </div>
+          <button class="btn sm" id="preview-copy-html">Copiar HTML</button>
+          <a class="btn sm" id="preview-open-tab" href="#" target="_blank" style="display:none">Abrir aba ↗</a>
+          <button class="btn sm danger" id="close-preview-btn">Fechar</button>
+        </div>
+      </div>
+      <div class="preview-body" id="preview-body"></div>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script src="/assets/canvas.js"></script>
+  <script>
+    const STAGE_ID = 'wireframes';
+    const {
+      escapeHtml, toast, loadStages, loadStageData, saveStageData,
+      renderSidebar, mountNotesDrawer, setupTopbarStatus, connectLiveSync
+    } = window.EngStudio;
+
+    const BLOCK_TYPES = [
+      { id: 'navbar', label: 'Navbar / Topo' },
+      { id: 'hero', label: 'Destaque / Hero' },
+      { id: 'cards', label: 'Grade de Cards' },
+      { id: 'form', label: 'Formulário' },
+      { id: 'table', label: 'Tabela / Lista' },
+      { id: 'cta', label: 'Ações / Botões' },
+    ];
+
+    let stageData = { summary: '', nodes: [], edges: [], notes: [] };
+    let previewScreenId = null;
+    let previewMode = 'generated'; // 'generated' | 'live' | 'code'
+    let previewDevice = 'desktop'; // 'desktop' | 'tablet' | 'mobile'
+
+    const persist = () => saveStageData(STAGE_ID, stageData);
+
+    const notesCtrl = mountNotesDrawer(
+      STAGE_ID,
+      () => stageData,
+      (updated) => { stageData = updated; persist(); }
+    );
+
+    function generateScreenHtml(node) {
+      if (node.customHtml && node.customHtml.trim()) {
+        return node.customHtml;
+      }
+
+      const outgoing = (stageData.edges || [])
+        .filter((e) => e.from === node.id)
+        .map((e) => ({
+          edge: e,
+          target: (stageData.nodes || []).find((n) => n.id === e.to),
+        }))
+        .filter((x) => x.target);
+
+      const blocks = Array.isArray(node.blocks) ? node.blocks : [];
+
+      const navButtons = outgoing
+        .map(
+          ({ edge, target }) =>
+            `<button class="wf-nav-btn" onclick="window.parent.postMessage({type:'wf-nav',screenId:'${escapeHtml(
+              target.id
+            )}'},'*')">${escapeHtml(edge.label || target.title)} →</button>`
+        )
+        .join('');
+
+      const blocksHtml = blocks
+        .map((b) => {
+          const lbl = escapeHtml(b.label || b.type);
+          switch (b.type) {
+            case 'navbar':
+              return `
+                <header class="m-nav">
+                  <div class="m-brand"><span class="m-logo"></span><strong>${escapeHtml(node.title)}</strong></div>
+                  <div class="m-nav-links"><span>${lbl}</span>${navButtons}</div>
+                </header>
+              `;
+            case 'hero':
+              return `
+                <section class="m-hero">
+                  <span class="m-pill">${escapeHtml(node.tech || '/rota')}</span>
+                  <h1>${lbl}</h1>
+                  <p>${escapeHtml(node.description || 'Área principal de destaque gerada automaticamente a partir do wireframe.')}</p>
+                  <div class="m-actions">${navButtons || '<button class="wf-nav-btn primary">Ação Principal</button>'}</div>
+                </section>
+              `;
+            case 'cards':
+              return `
+                <section class="m-section">
+                  <h2>${lbl}</h2>
+                  <div class="m-cards">
+                    <div class="m-card"><div class="m-skel-bar w60"></div><div class="m-skel-line"></div><div class="m-skel-line w80"></div></div>
+                    <div class="m-card"><div class="m-skel-bar w50"></div><div class="m-skel-line"></div><div class="m-skel-line w70"></div></div>
+                    <div class="m-card"><div class="m-skel-bar w70"></div><div class="m-skel-line"></div><div class="m-skel-line w60"></div></div>
+                  </div>
+                </section>
+              `;
+            case 'form':
+              return `
+                <section class="m-section">
+                  <h2>${lbl}</h2>
+                  <form class="m-form" onsubmit="event.preventDefault();alert('Ação simulada no protótipo!')">
+                    <label>Campo principal<input placeholder="Digite aqui..." /></label>
+                    <label>Descrição<textarea rows="3" placeholder="Detalhes..."></textarea></label>
+                    <div class="m-actions"><button class="wf-nav-btn primary" type="submit">Salvar</button></div>
+                  </form>
+                </section>
+              `;
+            case 'table':
+              return `
+                <section class="m-section">
+                  <h2>${lbl}</h2>
+                  <table class="m-table">
+                    <thead><tr><th>ID</th><th>Item</th><th>Status</th><th>Ação</th></tr></thead>
+                    <tbody>
+                      <tr><td>#01</td><td>Exemplo de registro A</td><td><span class="m-tag ok">Ativo</span></td><td>Editar</td></tr>
+                      <tr><td>#02</td><td>Exemplo de registro B</td><td><span class="m-tag warn">Revisão</span></td><td>Editar</td></tr>
+                      <tr><td>#03</td><td>Exemplo de registro C</td><td><span class="m-tag">Rascunho</span></td><td>Editar</td></tr>
+                    </tbody>
+                  </table>
+                </section>
+              `;
+            case 'cta':
+            default:
+              return `
+                <section class="m-cta">
+                  <div><strong>${lbl}</strong><p>Próximos passos conectados no mapa de navegação.</p></div>
+                  <div class="m-actions">${navButtons || '<button class="wf-nav-btn primary">Continuar →</button>'}</div>
+                </section>
+              `;
+          }
+        })
+        .join('\n');
+
+      const footerNav = outgoing.length
+        ? `<footer class="m-footer"><span>Fluxos conectados a partir desta tela:</span><div class="m-actions">${navButtons}</div></footer>`
+        : '';
+
+      return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${escapeHtml(node.title)} — Protótipo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; }
+  .m-wrap { max-width: 1040px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .m-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 18px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+  .m-brand { display: flex; align-items: center; gap: 10px; }
+  .m-logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #6366f1, #22d3ee); }
+  .m-nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #94a3b8; }
+  .m-hero { padding: 28px; border-radius: 14px; background: linear-gradient(135deg, rgba(99,102,241,0.22), rgba(34,211,238,0.12)); border: 1px solid rgba(99,102,241,0.45); }
+  .m-pill { display: inline-block; font-family: monospace; font-size: 11px; padding: 3px 8px; border-radius: 99px; background: rgba(15,23,42,0.7); color: #22d3ee; }
+  .m-hero h1 { margin: 10px 0 8px; font-size: 24px; }
+  .m-hero p { margin: 0 0 16px; color: #cbd5e1; max-width: 640px; }
+  .m-section { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; }
+  .m-section h2 { margin: 0 0 14px; font-size: 15px; color: #f8fafc; }
+  .m-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .m-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .m-skel-bar { height: 12px; border-radius: 6px; background: #475569; }
+  .m-skel-line { height: 8px; border-radius: 4px; background: #334155; }
+  .w50 { width: 50%; } .w60 { width: 60%; } .w70 { width: 70%; } .w80 { width: 80%; }
+  .m-form { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+  .m-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #94a3b8; }
+  .m-form input, .m-form textarea { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 9px 11px; color: #f8fafc; font: inherit; }
+  .m-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .m-table th, .m-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #334155; }
+  .m-table th { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+  .m-tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #334155; }
+  .m-tag.ok { background: rgba(52,211,153,0.18); color: #34d399; }
+  .m-tag.warn { background: rgba(251,191,36,0.18); color: #fbbf24; }
+  .m-cta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 18px; border-radius: 12px; background: #1e293b; border: 1px solid #6366f1; }
+  .m-cta p { margin: 4px 0 0; font-size: 12.5px; color: #94a3b8; }
+  .m-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wf-nav-btn { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .wf-nav-btn:hover { background: #475569; }
+  .wf-nav-btn.primary { background: #6366f1; border-color: #6366f1; }
+  .m-footer { margin-top: 4px; padding-top: 14px; border-top: 1px dashed #334155; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+  <div class="m-wrap">
+    ${blocksHtml || '<div class="m-section"><h2>Tela vazia</h2><p>Adicione blocos no inspetor para gerar o layout desta página.</p></div>'}
+    ${footerNav}
+  </div>
+</body>
+</html>`;
+    }
+
+    function openPreview(screenId, preferredMode) {
+      const nodes = stageData.nodes || [];
+      if (!nodes.length) {
+        toast('Crie pelo menos uma tela primeiro.');
+        return;
+      }
+      previewScreenId = screenId && nodes.some((n) => n.id === screenId) ? screenId : nodes[0].id;
+      if (preferredMode) previewMode = preferredMode;
+      document.getElementById('preview-modal').classList.add('open');
+      renderPreview();
+    }
+
+    function renderPreview() {
+      const modal = document.getElementById('preview-modal');
+      if (!modal.classList.contains('open')) return;
+
+      const nodes = stageData.nodes || [];
+      const node = nodes.find((n) => n.id === previewScreenId) || nodes[0];
+      if (!node) return;
+      previewScreenId = node.id;
+
+      const sel = document.getElementById('preview-screen-select');
+      sel.innerHTML = nodes
+        .map(
+          (n) =>
+            `<option value="${escapeHtml(n.id)}" ${n.id === node.id ? 'selected' : ''}>${escapeHtml(
+              n.title
+            )} (${escapeHtml(n.tech || '/rota')})</option>`
+        )
+        .join('');
+
+      document.querySelectorAll('#preview-mode-tabs .tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-pmode') === previewMode);
+      });
+      document.querySelectorAll('#preview-device-tabs .tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-device') === previewDevice);
+      });
+
+      const liveUrl = (node.previewUrl || node.tech || '').trim();
+      const hasLiveUrl = /^(https?:\/\/|\/)/.test(liveUrl);
+      const openTab = document.getElementById('preview-open-tab');
+      if (hasLiveUrl) {
+        openTab.style.display = 'inline-flex';
+        openTab.href = liveUrl;
+      } else {
+        openTab.style.display = 'none';
+      }
+
+      const body = document.getElementById('preview-body');
+      const customHtmlFile = (node.htmlFile || '').trim();
+      const hasCustomHtml = /^\/screens\/[a-z0-9._/-]+\.html$/i.test(customHtmlFile);
+      const generatedHtml = hasCustomHtml ? null : generateScreenHtml(node);
+
+      if (previewMode === 'code') {
+        if (hasCustomHtml) {
+          body.innerHTML = '<div class="empty-state" style="align-self:center">Carregando código HTML...</div>';
+          fetch(customHtmlFile, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
+            .then((txt) => {
+              if (!document.getElementById('preview-modal').classList.contains('open') || previewMode !== 'code') return;
+              body.innerHTML = `<pre class="preview-code">${escapeHtml(txt)}</pre>`;
+            })
+            .catch(() => {
+              body.innerHTML = `<pre class="preview-code">${escapeHtml(generateScreenHtml(node))}</pre>`;
+            });
+          return;
+        }
+        body.innerHTML = `<pre class="preview-code">${escapeHtml(generatedHtml)}</pre>`;
+        return;
+      }
+
+      if (previewMode === 'live') {
+        if (!hasLiveUrl) {
+          body.innerHTML = `
+            <div class="empty-state card" style="align-self:center;max-width:460px">
+              <strong>Nenhuma URL real configurada nesta tela</strong>
+              <p>Preencha o campo <code>URL real da página</code> no inspetor (ex: <code>http://127.0.0.1:8000/</code>) para visualizar a página implementada aqui.</p>
+            </div>
+          `;
+          return;
+        }
+        body.innerHTML = '<div class="empty-state" style="align-self:center">Verificando servidor em <code>' + escapeHtml(liveUrl) + '</code>...</div>';
+        fetch('/api/probe?url=' + encodeURIComponent(liveUrl))
+          .then((r) => r.json())
+          .then((probe) => {
+            if (!document.getElementById('preview-modal').classList.contains('open') || previewMode !== 'live') return;
+            if (!probe.ok) {
+              body.innerHTML = `
+                <div class="empty-state card" style="align-self:center;max-width:500px;display:flex;flex-direction:column;gap:10px;align-items:center">
+                  <strong>Servidor real offline em <code>${escapeHtml(liveUrl)}</code></strong>
+                  <p style="margin:0">Não foi possível conectar (${escapeHtml(probe.error || 'sem resposta')}). Suba o servidor local do projeto (ex.: <code>npm run dev</code> / <code>uv run ...</code>) ou use o modo <strong>Protótipo Gerado</strong>.</p>
+                  <div style="display:flex;gap:8px;margin-top:6px">
+                    <button class="btn sm primary" id="retry-live-probe">Tentar novamente</button>
+                    <button class="btn sm" id="fallback-gen-btn">Ver Protótipo Gerado</button>
+                  </div>
+                </div>
+              `;
+              document.getElementById('retry-live-probe')?.addEventListener('click', renderPreview);
+              document.getElementById('fallback-gen-btn')?.addEventListener('click', () => {
+                previewMode = 'generated';
+                renderPreview();
+              });
+              return;
+            }
+            body.innerHTML = `
+              <div class="preview-frame-wrap ${previewDevice}">
+                <iframe class="preview-iframe" src="${escapeHtml(liveUrl)}"></iframe>
+              </div>
+            `;
+          })
+          .catch(() => {
+            body.innerHTML = `
+              <div class="preview-frame-wrap ${previewDevice}">
+                <iframe class="preview-iframe" src="${escapeHtml(liveUrl)}"></iframe>
+              </div>
+            `;
+          });
+        return;
+      }
+
+      // Default: custom HTML screen (when htmlFile is set) or generated interactive wireframe
+      if (hasCustomHtml) {
+        body.innerHTML = `
+          <div class="preview-frame-wrap ${previewDevice}">
+            <iframe class="preview-iframe" id="generated-iframe" sandbox="allow-scripts allow-forms allow-modals" src="${escapeHtml(customHtmlFile)}"></iframe>
+          </div>
+        `;
+        return;
+      }
+      body.innerHTML = `
+        <div class="preview-frame-wrap ${previewDevice}">
+          <iframe class="preview-iframe" id="generated-iframe" sandbox="allow-scripts allow-modals"></iframe>
+        </div>
+      `;
+      document.getElementById('generated-iframe').srcdoc = generatedHtml;
+    }
+
+    // Allow clicking navigation buttons inside the generated prototype iframe
+    window.addEventListener('message', (ev) => {
+      if (ev.data && ev.data.type === 'wf-nav' && ev.data.screenId) {
+        previewScreenId = ev.data.screenId;
+        renderPreview();
+      }
+    });
+
+    const engine = window.EngCanvas.createCanvasEngine({
+      stageEl: document.getElementById('canvas-stage'),
+      worldEl: document.getElementById('canvas-world'),
+      svgEl: document.getElementById('canvas-svg'),
+      inspectorEl: document.getElementById('inspector'),
+      kinds: [
+        { id: 'screen', label: 'Tela / View', defaultTech: '/rota' },
+      ],
+      defaultKind: 'screen',
+      defaultEdgeLabel: 'navega para',
+      getData: () => stageData,
+      onSave: persist,
+      renderNodeExtra: (node) => {
+        const blocks = Array.isArray(node.blocks) ? node.blocks : [];
+        return `
+          <div class="wf-preview">
+            <div class="wf-chrome"><span></span><span></span><span></span></div>
+            ${blocks.map((b) => {
+              if (b.type === 'cards') {
+                return `<div class="wf-block cards"><div>${escapeHtml(b.label || 'Card A')}</div><div>Card B</div></div>`;
+              }
+              return `<div class="wf-block ${escapeHtml(b.type)}"><span>${escapeHtml(b.label || b.type)}</span><span style="opacity:.6">${escapeHtml(b.type)}</span></div>`;
+            }).join('')}
+          </div>
+          <div class="wf-node-actions">
+            <button class="btn sm primary" data-preview-screen="${escapeHtml(node.id)}">👁 Visualizar</button>
+          </div>
+        `;
+      },
+      renderInspectorExtra: (container, node, notifyChange) => {
+        node.blocks = Array.isArray(node.blocks) ? node.blocks : [];
+        function renderBlocksEditor() {
+          container.innerHTML = `
+            <div style="display:flex;gap:6px;margin-bottom:10px">
+              <button class="btn primary" id="ins-preview-gen" style="flex:1">👁 Ver Protótipo</button>
+              <button class="btn" id="ins-preview-live">Página Real</button>
+            </div>
+            <div class="field-group" style="margin-bottom:10px">
+              <label class="field-label">Arquivo HTML da tela (opcional)</label>
+              <input class="input" id="ins-html-file" value="${escapeHtml(node.htmlFile || '')}" placeholder="Ex: /screens/home.html" />
+            </div>
+            <div class="field-group" style="margin-bottom:10px">
+              <label class="field-label">URL real da página (opcional)</label>
+              <input class="input" id="ins-preview-url" value="${escapeHtml(node.previewUrl || '')}" placeholder="Ex: http://127.0.0.1:4321/" />
+            </div>
+            <div class="divider"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0">
+              <span class="field-label">Blocos da Tela (${node.blocks.length})</span>
+              <button class="btn sm" id="ins-add-block">+ Bloco</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${node.blocks.map((b, idx) => `
+                <div style="display:flex;gap:4px;align-items:center" data-bidx="${idx}">
+                  <select class="select compact" data-bf="type" style="width:94px;padding:4px">
+                    ${BLOCK_TYPES.map((t) => `<option value="${t.id}" ${b.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+                  </select>
+                  <input class="input" data-bf="label" style="padding:4px 6px;font-size:12px" value="${escapeHtml(b.label || '')}" placeholder="Rótulo" />
+                  <button class="btn sm danger" data-bdel="${idx}">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+
+          container.querySelector('#ins-preview-gen').addEventListener('click', () => openPreview(node.id, 'generated'));
+          container.querySelector('#ins-preview-live').addEventListener('click', () => openPreview(node.id, 'live'));
+          container.querySelector('#ins-html-file').addEventListener('input', (e) => {
+            node.htmlFile = e.target.value;
+            notifyChange();
+          });
+          container.querySelector('#ins-preview-url').addEventListener('input', (e) => {
+            node.previewUrl = e.target.value;
+            notifyChange();
+          });
+
+          container.querySelector('#ins-add-block').addEventListener('click', () => {
+            node.blocks.push({ type: 'cards', label: 'Novo bloco' });
+            renderBlocksEditor();
+            notifyChange();
+          });
+
+          container.querySelectorAll('[data-bidx]').forEach((row) => {
+            const idx = Number(row.getAttribute('data-bidx'));
+            row.querySelectorAll('[data-bf]').forEach((inp) => {
+              const bf = inp.getAttribute('data-bf');
+              inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+                node.blocks[idx][bf] = inp.value;
+                notifyChange();
+              });
+            });
+            row.querySelector('[data-bdel]')?.addEventListener('click', () => {
+              node.blocks.splice(idx, 1);
+              renderBlocksEditor();
+              notifyChange();
+            });
+          });
+        }
+        renderBlocksEditor();
+      },
+    });
+
+    // Delegate clicks on "👁 Visualizar" buttons inside canvas nodes
+    document.getElementById('canvas-world').addEventListener('mousedown', (e) => {
+      const btn = e.target.closest('[data-preview-screen]');
+      if (btn) {
+        e.stopPropagation();
+        openPreview(btn.getAttribute('data-preview-screen'), 'generated');
+      }
+    });
+
+    document.getElementById('open-preview-top-btn').addEventListener('click', () => openPreview(previewScreenId, 'generated'));
+    document.getElementById('close-preview-btn').addEventListener('click', () => {
+      document.getElementById('preview-modal').classList.remove('open');
+    });
+    document.getElementById('preview-screen-select').addEventListener('change', (e) => {
+      previewScreenId = e.target.value;
+      renderPreview();
+    });
+    document.querySelectorAll('#preview-mode-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        previewMode = btn.getAttribute('data-pmode');
+        renderPreview();
+      });
+    });
+    document.querySelectorAll('#preview-device-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        previewDevice = btn.getAttribute('data-device');
+        renderPreview();
+      });
+    });
+    document.getElementById('preview-copy-html').addEventListener('click', async () => {
+      const node = (stageData.nodes || []).find((n) => n.id === previewScreenId);
+      if (!node) return;
+      const customHtmlFile = (node.htmlFile || '').trim();
+      let html = generateScreenHtml(node);
+      if (/^\/screens\/[a-z0-9._/-]+\.html$/i.test(customHtmlFile)) {
+        try {
+          const r = await fetch(customHtmlFile, { cache: 'no-store' });
+          if (r.ok) html = await r.text();
+        } catch {}
+      }
+      await navigator.clipboard?.writeText(html);
+      toast('HTML da página copiado!');
+    });
+
+    document.getElementById('add-screen-btn').addEventListener('click', () => {
+      engine.addNode('screen', null, null, {
+        title: 'Nova Tela',
+        tech: '/nova-rota',
+        previewUrl: '',
+        blocks: [
+          { type: 'navbar', label: 'Topo + Menu' },
+          { type: 'hero', label: 'Título da Página' },
+          { type: 'cards', label: 'Conteúdo Principal' },
+        ],
+      });
+    });
+
+    document.getElementById('btn-connect-mode').addEventListener('click', () => engine.toggleConnectMode());
+    document.getElementById('btn-layout').addEventListener('click', () => engine.autoLayout());
+    document.getElementById('btn-fit').addEventListener('click', () => engine.fitToView());
+    document.getElementById('btn-zin').addEventListener('click', () => engine.zoomIn());
+    document.getElementById('btn-zout').addEventListener('click', () => engine.zoomOut());
+
+    async function loadAll(fit = false) {
+      const [manifest, data] = await Promise.all([loadStages(), loadStageData(STAGE_ID)]);
+      stageData = data;
+      renderSidebar(manifest, STAGE_ID);
+      setupTopbarStatus(manifest, STAGE_ID);
+      engine.render();
+      notesCtrl.renderNotes();
+      if (fit) setTimeout(() => engine.fitToView(), 40);
+    }
+
+    loadAll(true);
+    connectLiveSync({
+      stageId: STAGE_ID,
+      onDataChanged: async () => {
+        stageData = await loadStageData(STAGE_ID);
+        engine.render();
+        notesCtrl.renderNotes();
+        renderPreview();
+      },
+      onStagesChanged: async () => {
+        const m = await loadStages();
+        renderSidebar(m, STAGE_ID);
+        setupTopbarStatus(m, STAGE_ID);
+      },
+    });
+  </script>
+</body>
+</html>

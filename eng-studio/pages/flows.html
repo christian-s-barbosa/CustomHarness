@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fluxos &amp; Comportamento — EngStudio</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">Fluxos &amp; Comportamento</span>
+          <select class="select compact" id="stage-status-select">
+            <option value="draft">Rascunho</option>
+            <option value="in_progress">Em progresso</option>
+            <option value="review">Em revisão</option>
+            <option value="approved">Aprovada</option>
+          </select>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn" id="open-notes-btn">
+            Notas CLI <span class="badge amber" id="notes-count-badge" style="display:none">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="canvas-layout">
+        <div class="canvas-stage" id="canvas-stage">
+          <div class="canvas-toolbar">
+            <button class="btn sm primary" data-add="step">+ Passo</button>
+            <button class="btn sm" data-add="decision">+ Decisão</button>
+            <button class="btn sm" data-add="start">+ Início/Fim</button>
+            <button class="btn sm" data-add="event">+ Evento</button>
+            <span style="width:1px;height:20px;background:var(--border)"></span>
+            <button class="btn sm" id="btn-connect-mode">↗ Conectar</button>
+            <button class="btn sm" id="btn-layout">Organizar</button>
+            <button class="btn sm" id="btn-fit">Ajustar</button>
+            <button class="btn sm" id="btn-zout">−</button>
+            <span class="badge mono" id="zoom-label">100%</span>
+            <button class="btn sm" id="btn-zin">+</button>
+          </div>
+          <div class="canvas-world" id="canvas-world">
+            <svg class="canvas-edges-svg" id="canvas-svg"></svg>
+          </div>
+          <div class="canvas-hint">
+            Arraste nós · Duplo-clique no fundo cria nó · Arraste fundo para mover · Scroll para zoom · Del exclui
+          </div>
+        </div>
+        <aside class="inspector" id="inspector"></aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script src="/assets/canvas.js"></script>
+  <script>
+    const STAGE_ID = 'flows';
+    const {
+      loadStages, loadStageData, saveStageData,
+      renderSidebar, mountNotesDrawer, setupTopbarStatus, connectLiveSync
+    } = window.EngStudio;
+
+    let stageData = { summary: '', nodes: [], edges: [], notes: [] };
+
+    const persist = () => saveStageData(STAGE_ID, stageData);
+
+    const notesCtrl = mountNotesDrawer(
+      STAGE_ID,
+      () => stageData,
+      (updated) => { stageData = updated; persist(); }
+    );
+
+    const engine = window.EngCanvas.createCanvasEngine({
+      stageEl: document.getElementById('canvas-stage'),
+      worldEl: document.getElementById('canvas-world'),
+      svgEl: document.getElementById('canvas-svg'),
+      inspectorEl: document.getElementById('inspector'),
+      kinds: [
+        { id: 'start', label: 'Início / Fim' },
+        { id: 'step', label: 'Passo / Ação' },
+        { id: 'decision', label: 'Decisão' },
+        { id: 'event', label: 'Evento / Sistema' },
+      ],
+      defaultKind: 'step',
+      defaultEdgeLabel: 'próximo',
+      getData: () => stageData,
+      onSave: persist,
+    });
+
+    document.querySelectorAll('[data-add]').forEach((btn) => {
+      btn.addEventListener('click', () => engine.addNode(btn.getAttribute('data-add')));
+    });
+    document.getElementById('btn-connect-mode').addEventListener('click', () => engine.toggleConnectMode());
+    document.getElementById('btn-layout').addEventListener('click', () => engine.autoLayout());
+    document.getElementById('btn-fit').addEventListener('click', () => engine.fitToView());
+    document.getElementById('btn-zin').addEventListener('click', () => engine.zoomIn());
+    document.getElementById('btn-zout').addEventListener('click', () => engine.zoomOut());
+
+    async function loadAll(fit = false) {
+      const [manifest, data] = await Promise.all([loadStages(), loadStageData(STAGE_ID)]);
+      stageData = data;
+      renderSidebar(manifest, STAGE_ID);
+      setupTopbarStatus(manifest, STAGE_ID);
+      engine.render();
+      notesCtrl.renderNotes();
+      if (fit) setTimeout(() => engine.fitToView(), 40);
+    }
+
+    loadAll(true);
+    connectLiveSync({
+      stageId: STAGE_ID,
+      onDataChanged: async () => {
+        stageData = await loadStageData(STAGE_ID);
+        engine.render();
+        notesCtrl.renderNotes();
+      },
+      onStagesChanged: async () => {
+        const m = await loadStages();
+        renderSidebar(m, STAGE_ID);
+        setupTopbarStatus(m, STAGE_ID);
+      },
+    });
+  </script>
+</body>
+</html>

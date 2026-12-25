@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plano, Tarefas &amp; Testes — EngStudio</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">Plano, Tarefas &amp; Testes</span>
+          <select class="select compact" id="stage-status-select">
+            <option value="draft">Rascunho</option>
+            <option value="in_progress">Em progresso</option>
+            <option value="review">Em revisão</option>
+            <option value="approved">Aprovada</option>
+          </select>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" id="add-task-btn">+ Nova Tarefa</button>
+          <button class="btn" id="add-test-btn">+ Cenário de Teste</button>
+          <button class="btn" id="open-notes-btn">
+            Notas CLI <span class="badge amber" id="notes-count-badge" style="display:none">0</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="container-wide" style="display:flex;flex-direction:column;gap:22px">
+          <!-- Kanban -->
+          <section>
+            <div class="card-header">
+              <h2 class="card-title" style="font-size:15px">Kanban de Execução (arraste os cards entre colunas)</h2>
+              <span style="font-size:12px;color:var(--text-muted)">Cada tarefa pode referenciar um requisito (ex: RF-01)</span>
+            </div>
+            <div class="kanban-board" id="kanban-board"></div>
+          </section>
+
+          <!-- Test Scenarios -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Cenários de Teste (Dado / Quando / Então)</h2>
+              <span class="badge green" id="tests-summary">0/0 passando</span>
+            </div>
+            <div id="tests-list" class="grid-2"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script>
+    const STAGE_ID = 'execution';
+    const {
+      escapeHtml, toast, loadStages, loadStageData, saveStageData,
+      renderSidebar, mountNotesDrawer, setupTopbarStatus, connectLiveSync
+    } = window.EngStudio;
+
+    const COLUMNS = [
+      { id: 'todo', label: 'A Fazer', color: 'var(--text-muted)' },
+      { id: 'doing', label: 'Fazendo', color: 'var(--cyan)' },
+      { id: 'review', label: 'Em Revisão', color: 'var(--amber)' },
+      { id: 'done', label: 'Concluído', color: 'var(--green)' },
+    ];
+
+    let stageData = { tasks: [], tests: [], notes: [] };
+    let saveTimer = null;
+    let draggedTaskId = null;
+
+    function persist(immediate = false) {
+      clearTimeout(saveTimer);
+      if (immediate) return saveStageData(STAGE_ID, stageData);
+      saveTimer = setTimeout(() => saveStageData(STAGE_ID, stageData), 280);
+    }
+
+    const notesCtrl = mountNotesDrawer(
+      STAGE_ID,
+      () => stageData,
+      (updated) => { stageData = updated; persist(true); }
+    );
+
+    function renderKanban() {
+      const board = document.getElementById('kanban-board');
+      board.innerHTML = COLUMNS.map((col) => {
+        const tasks = (stageData.tasks || []).filter((t) => t.column === col.id);
+        return `
+          <div class="kanban-col" data-col="${col.id}">
+            <div class="kanban-col-header">
+              <span style="color:${col.color}">${col.label}</span>
+              <span class="badge mono">${tasks.length}</span>
+            </div>
+            ${tasks.map((t) => `
+              <div class="kanban-task" draggable="true" data-task-id="${escapeHtml(t.id)}">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                  <input class="input" data-task-field="req" style="width:82px;padding:2px 6px;font-size:11px;font-family:var(--font-mono)" value="${escapeHtml(t.req || '')}" placeholder="RF-01" />
+                  <select class="select compact" data-task-field="priority">
+                    <option value="Alta" ${t.priority === 'Alta' ? 'selected' : ''}>Alta</option>
+                    <option value="Média" ${t.priority === 'Média' ? 'selected' : ''}>Média</option>
+                    <option value="Baixa" ${t.priority === 'Baixa' ? 'selected' : ''}>Baixa</option>
+                  </select>
+                  <button class="btn sm danger" data-del-task="${escapeHtml(t.id)}">✕</button>
+                </div>
+                <input class="input" data-task-field="title" style="font-weight:600;padding:5px 8px" value="${escapeHtml(t.title || '')}" />
+                <textarea class="textarea" data-task-field="detail" rows="2" style="min-height:48px;font-size:12px" placeholder="Detalhes técnicos...">${escapeHtml(t.detail || '')}</textarea>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
+      board.querySelectorAll('.kanban-task').forEach((el) => {
+        const id = el.getAttribute('data-task-id');
+        const task = stageData.tasks.find((x) => x.id === id);
+
+        el.addEventListener('dragstart', () => { draggedTaskId = id; });
+        el.addEventListener('dragend', () => { draggedTaskId = null; });
+
+        el.querySelectorAll('[data-task-field]').forEach((inp) => {
+          const field = inp.getAttribute('data-task-field');
+          inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+            task[field] = inp.value;
+            persist();
+          });
+        });
+
+        el.querySelector('[data-del-task]')?.addEventListener('click', () => {
+          stageData.tasks = stageData.tasks.filter((x) => x.id !== id);
+          render();
+          persist(true);
+        });
+      });
+
+      board.querySelectorAll('.kanban-col').forEach((colEl) => {
+        colEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          colEl.classList.add('drag-over');
+        });
+        colEl.addEventListener('dragleave', () => colEl.classList.remove('drag-over'));
+        colEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          colEl.classList.remove('drag-over');
+          if (!draggedTaskId) return;
+          const t = stageData.tasks.find((x) => x.id === draggedTaskId);
+          if (t) {
+            t.column = colEl.getAttribute('data-col');
+            render();
+            persist(true);
+          }
+        });
+      });
+    }
+
+    function renderTests() {
+      const tests = stageData.tests || [];
+      const passed = tests.filter((t) => t.status === 'pass').length;
+      document.getElementById('tests-summary').textContent = `${passed}/${tests.length} passando`;
+
+      const list = document.getElementById('tests-list');
+      if (!tests.length) {
+        list.innerHTML = '<div class="empty-state" style="grid-column:1/-1">Nenhum cenário de teste cadastrado ainda.</div>';
+        return;
+      }
+
+      list.innerHTML = tests.map((t) => `
+        <div class="req-card" data-test-id="${escapeHtml(t.id)}">
+          <div class="req-card-head">
+            <input class="input" data-test-field="title" style="font-weight:650" value="${escapeHtml(t.title || '')}" placeholder="Nome do cenário" />
+            <select class="select compact" data-test-field="status">
+              <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>Pendente</option>
+              <option value="pass" ${t.status === 'pass' ? 'selected' : ''}>Passou</option>
+              <option value="fail" ${t.status === 'fail' ? 'selected' : ''}>Falhou</option>
+            </select>
+            <button class="btn sm danger" data-del-test="${escapeHtml(t.id)}">✕</button>
+          </div>
+          <textarea class="textarea" data-test-field="scenario" rows="2" placeholder="Dado ... / Quando ... / Então ...">${escapeHtml(t.scenario || '')}</textarea>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-test-id]').forEach((card) => {
+        const id = card.getAttribute('data-test-id');
+        const test = stageData.tests.find((x) => x.id === id);
+        card.querySelectorAll('[data-test-field]').forEach((inp) => {
+          const field = inp.getAttribute('data-test-field');
+          inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+            test[field] = inp.value;
+            if (field === 'status') renderTests();
+            persist();
+          });
+        });
+        card.querySelector('[data-del-test]')?.addEventListener('click', () => {
+          stageData.tests = stageData.tests.filter((x) => x.id !== id);
+          render();
+          persist(true);
+        });
+      });
+    }
+
+    function render() {
+      renderKanban();
+      renderTests();
+      notesCtrl.renderNotes();
+    }
+
+    document.getElementById('add-task-btn').addEventListener('click', () => {
+      stageData.tasks = stageData.tasks || [];
+      stageData.tasks.unshift({
+        id: 'task-' + Date.now(),
+        title: 'Nova tarefa',
+        detail: '',
+        req: '',
+        priority: 'Média',
+        column: 'todo',
+      });
+      render();
+      persist(true);
+      toast('Tarefa adicionada em "A Fazer".');
+    });
+
+    document.getElementById('add-test-btn').addEventListener('click', () => {
+      stageData.tests = stageData.tests || [];
+      stageData.tests.unshift({
+        id: 'test-' + Date.now(),
+        title: 'Novo cenário de teste',
+        scenario: 'Dado ... Quando ... Então ...',
+        status: 'pending',
+      });
+      render();
+      persist(true);
+    });
+
+    async function loadAll() {
+      const [manifest, data] = await Promise.all([loadStages(), loadStageData(STAGE_ID)]);
+      stageData = data;
+      renderSidebar(manifest, STAGE_ID);
+      setupTopbarStatus(manifest, STAGE_ID);
+      render();
+    }
+
+    loadAll();
+    connectLiveSync({
+      stageId: STAGE_ID,
+      onDataChanged: async () => {
+        stageData = await loadStageData(STAGE_ID);
+        render();
+      },
+      onStagesChanged: async () => {
+        const m = await loadStages();
+        renderSidebar(m, STAGE_ID);
+        setupTopbarStatus(m, STAGE_ID);
+      },
+    });
+  </script>
+</body>
+</html>

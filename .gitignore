@@ -9,16 +9,24 @@
 # 2) Libera o que pertence ao orquestrador
 !/.opencode/
 !/doc/
+!/eng-studio/
 !/opencode.json
 !/.gitignore
 !/README.md
 !/LICENSE
 
-# 3) Lixo, dependências e segredos (dentro do que ficou liberado)
+# 3) Lixo, dependências, estado volátil e segredos (dentro do que ficou liberado)
 node_modules/
 __pycache__/
 *.pyc
+*.tmp
+*.pem
+*.key
 .env
+.env.*
+!.env.example
+**/.inbox-signal.json
+**/.cli-state.json
 
 # 4) Obsidian: estado de UI da máquina (não versionar)
 **/.obsidian/workspace.json

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APIs &amp; Contratos — EngStudio</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+  <style>
+    .ep-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ep-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .method-badge {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      min-width: 58px;
+      text-align: center;
+    }
+    .method-GET { background: var(--green-soft); color: var(--green); }
+    .method-POST { background: var(--accent-soft); color: var(--accent-hover); }
+    .method-PUT, .method-PATCH { background: var(--amber-soft); color: var(--amber); }
+    .method-DELETE { background: var(--rose-soft); color: var(--rose); }
+    .method-SSE { background: var(--purple-soft); color: var(--purple); }
+    .code-area {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      min-height: 72px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">APIs &amp; Contratos (DTOs)</span>
+          <select class="select compact" id="stage-status-select">
+            <option value="draft">Rascunho</option>
+            <option value="in_progress">Em progresso</option>
+            <option value="review">Em revisão</option>
+            <option value="approved">Aprovada</option>
+          </select>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" id="add-ep-btn">+ Novo Endpoint</button>
+          <button class="btn" id="open-notes-btn">
+            Notas CLI <span class="badge amber" id="notes-count-badge" style="display:none">0</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="container-wide" style="display:flex;flex-direction:column;gap:18px">
+          <!-- Context / Base URL / Auth -->
+          <section class="card">
+            <div class="grid-3">
+              <div class="field-group">
+                <label class="field-label">Base URL / Prefixo</label>
+                <input class="input" id="api-base-url" style="font-family:var(--font-mono)" placeholder="http://127.0.0.1:8000/api" />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Formato &amp; Autenticação</label>
+                <input class="input" id="api-auth" placeholder="JSON / SSE • Sem auth (rede local / Tailscale)" />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Padrão de Erro</label>
+                <input class="input" id="api-error-format" style="font-family:var(--font-mono)" placeholder='{"detail": "...", "error_code": "..."}' />
+              </div>
+            </div>
+          </section>
+
+          <!-- Filters -->
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div class="tabs" id="method-tabs">
+              <button class="tab-btn active" data-method="ALL">Todos</button>
+              <button class="tab-btn" data-method="GET">GET</button>
+              <button class="tab-btn" data-method="POST">POST</button>
+              <button class="tab-btn" data-method="PATCH">PATCH</button>
+              <button class="tab-btn" data-method="DELETE">DELETE</button>
+              <button class="tab-btn" data-method="SSE">SSE</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select class="select compact" id="group-filter">
+                <option value="ALL">Todos os grupos</option>
+              </select>
+              <input class="input" id="search-input" style="width:240px" placeholder="Filtrar rota, DTO ou erro..." />
+            </div>
+          </div>
+
+          <!-- Endpoints List -->
+          <section id="endpoints-list" style="display:flex;flex-direction:column;gap:12px"></section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script>
+    const STAGE_ID = 'api-contracts';
+    const {
+      escapeHtml, toast, loadStages, loadStageData, saveStageData,
+      renderSidebar, mountNotesDrawer, setupTopbarStatus, connectLiveSync
+    } = window.EngStudio;
+
+    let stageData = { baseUrl: '', auth: '', errorFormat: '', endpoints: [], notes: [] };
+    let activeMethod = 'ALL';
+    let activeGroup = 'ALL';
+    let searchQuery = '';
+    let saveTimer = null;
+
+    function persist(immediate = false) {
+      clearTimeout(saveTimer);
+      if (immediate) return saveStageData(STAGE_ID, stageData);
+      saveTimer = setTimeout(() => saveStageData(STAGE_ID, stageData), 280);
+    }
+
+    const notesCtrl = mountNotesDrawer(
+      STAGE_ID,
+      () => stageData,
+      (updated) => { stageData = updated; persist(true); }
+    );
+
+    function renderGroupFilter() {
+      const sel = document.getElementById('group-filter');
+      const groups = [...new Set((stageData.endpoints || []).map((e) => e.group || 'Geral'))].sort();
+      sel.innerHTML =
+        '<option value="ALL">Todos os grupos</option>' +
+        groups
+          .map(
+            (g) => `<option value="${escapeHtml(g)}" ${activeGroup === g ? 'selected' : ''}>${escapeHtml(g)}</option>`
+          )
+          .join('');
+    }
+
+    function render() {
+      const baseEl = document.getElementById('api-base-url');
+      const authEl = document.getElementById('api-auth');
+      const errEl = document.getElementById('api-error-format');
+      if (document.activeElement !== baseEl) baseEl.value = stageData.baseUrl || '';
+      if (document.activeElement !== authEl) authEl.value = stageData.auth || '';
+      if (document.activeElement !== errEl) errEl.value = stageData.errorFormat || '';
+
+      renderGroupFilter();
+
+      const list = document.getElementById('endpoints-list');
+      const filtered = (stageData.endpoints || []).filter((ep) => {
+        if (activeMethod !== 'ALL' && ep.method !== activeMethod) return false;
+        if (activeGroup !== 'ALL' && (ep.group || 'Geral') !== activeGroup) return false;
+        if (searchQuery) {
+          const hay = `${ep.method} ${ep.path} ${ep.group} ${ep.summary} ${ep.requestDto} ${ep.responseDto} ${ep.errors}`.toLowerCase();
+          if (!hay.includes(searchQuery)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="empty-state card">Nenhum endpoint encontrado neste filtro.</div>';
+      } else {
+        list.innerHTML = filtered.map((ep) => `
+          <article class="ep-card" data-id="${escapeHtml(ep.id)}">
+            <div class="ep-top">
+              <span class="method-badge method-${escapeHtml(ep.method)}">${escapeHtml(ep.method)}</span>
+              <select class="select compact" data-field="method" style="width:84px">
+                ${['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'SSE'].map((m) => `
+                  <option value="${m}" ${ep.method === m ? 'selected' : ''}>${m}</option>
+                `).join('')}
+              </select>
+              <input class="input" data-field="path" style="flex:1;min-width:220px;font-family:var(--font-mono);font-weight:650" value="${escapeHtml(ep.path || '')}" placeholder="/api/recurso" />
+              <input class="input" data-field="group" style="width:130px" value="${escapeHtml(ep.group || '')}" placeholder="Grupo" />
+              <input class="input" data-field="statusCode" style="width:82px;font-family:var(--font-mono)" value="${escapeHtml(ep.statusCode || '')}" placeholder="200 OK" />
+              <button class="btn sm danger" data-del="${escapeHtml(ep.id)}" title="Excluir">✕</button>
+            </div>
+
+            <input class="input" data-field="summary" value="${escapeHtml(ep.summary || '')}" placeholder="Descrição do comportamento e regras da rota..." />
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label class="field-label">Entrada (Query / Request DTO)</label>
+                <textarea class="textarea code-area" data-field="requestDto" placeholder="Sem body ou JSON de entrada...">${escapeHtml(ep.requestDto || '')}</textarea>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Saída (Response DTO / Payload enviado ao cliente)</label>
+                <textarea class="textarea code-area" data-field="responseDto" placeholder="JSON / contrato retornado ao usuário...">${escapeHtml(ep.responseDto || '')}</textarea>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Erros &amp; Observações (ex.: 422 invalid_url, 409 job_conflict)</label>
+              <input class="input" data-field="errors" style="font-family:var(--font-mono);font-size:12px" value="${escapeHtml(ep.errors || '')}" placeholder="Ex: 404 not_found | 422 validation_error" />
+            </div>
+          </article>
+        `).join('');
+
+        list.querySelectorAll('.ep-card').forEach((card) => {
+          const id = card.getAttribute('data-id');
+          const ep = stageData.endpoints.find((x) => x.id === id);
+          if (!ep) return;
+
+          card.querySelectorAll('[data-field]').forEach((inp) => {
+            const field = inp.getAttribute('data-field');
+            inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+              ep[field] = inp.value;
+              if (field === 'method') {
+                const badge = card.querySelector('.method-badge');
+                if (badge) {
+                  badge.className = `method-badge method-${ep.method}`;
+                  badge.textContent = ep.method;
+                }
+              }
+              persist();
+            });
+          });
+
+          card.querySelector('[data-del]')?.addEventListener('click', () => {
+            stageData.endpoints = stageData.endpoints.filter((x) => x.id !== id);
+            render();
+            persist(true);
+          });
+        });
+      }
+
+      notesCtrl.renderNotes();
+    }
+
+    document.getElementById('api-base-url').addEventListener('input', (e) => {
+      stageData.baseUrl = e.target.value;
+      persist();
+    });
+    document.getElementById('api-auth').addEventListener('input', (e) => {
+      stageData.auth = e.target.value;
+      persist();
+    });
+    document.getElementById('api-error-format').addEventListener('input', (e) => {
+      stageData.errorFormat = e.target.value;
+      persist();
+    });
+
+    document.querySelectorAll('#method-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#method-tabs .tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeMethod = btn.getAttribute('data-method');
+        render();
+      });
+    });
+
+    document.getElementById('group-filter').addEventListener('change', (e) => {
+      activeGroup = e.target.value;
+      render();
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      render();
+    });
+
+    document.getElementById('add-ep-btn').addEventListener('click', () => {
+      stageData.endpoints = stageData.endpoints || [];
+      stageData.endpoints.unshift({
+        id: 'ep-' + Date.now(),
+        method: activeMethod === 'ALL' ? 'GET' : activeMethod,
+        path: '/api/novo-recurso',
+        group: activeGroup === 'ALL' ? 'Geral' : activeGroup,
+        statusCode: '200',
+        summary: 'Descreva o contrato desta rota...',
+        requestDto: '',
+        responseDto: '{\n  "ok": true\n}',
+        errors: '',
+      });
+      render();
+      persist(true);
+      toast('Novo endpoint adicionado.');
+    });
+
+    async function loadAll() {
+      const [manifest, data] = await Promise.all([loadStages(), loadStageData(STAGE_ID)]);
+      stageData = data;
+      renderSidebar(manifest, STAGE_ID);
+      setupTopbarStatus(manifest, STAGE_ID);
+      render();
+    }
+
+    loadAll();
+    connectLiveSync({
+      stageId: STAGE_ID,
+      onDataChanged: async () => {
+        stageData = await loadStageData(STAGE_ID);
+        render();
+      },
+      onStagesChanged: async () => {
+        const m = await loadStages();
+        renderSidebar(m, STAGE_ID);
+        setupTopbarStatus(m, STAGE_ID);
+      },
+    });
+  </script>
+</body>
+</html>

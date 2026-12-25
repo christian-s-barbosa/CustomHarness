@@ -1,0 +1,20 @@
+{
+  "baseUrl": "http://127.0.0.1:3000/api",
+  "auth": "JSON",
+  "errorFormat": "{\"error\": {\"code\": \"ERROR_CODE\", \"message\": \"mensagem\"}}",
+  "endpoints": [
+    {
+      "id": "ex-ep-1",
+      "method": "GET",
+      "path": "/api/health",
+      "group": "Sistema",
+      "statusCode": "200",
+      "summary": "Verifica saúde básica do serviço.",
+      "requestDto": "Sem parâmetros",
+      "responseDto": "{ \"status\": \"ok\" }",
+      "errors": "503 service_unavailable"
+    }
+  ],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EngStudio — Dashboard</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">Dashboard &amp; Etapas Modulares</span>
+          <span class="badge cyan">Opção C + Híbrido</span>
+        </div>
+        <div class="topbar-actions" id="preset-buttons"></div>
+      </header>
+
+      <main class="page-content">
+        <div class="container-wide" style="display:flex;flex-direction:column;gap:20px">
+          <!-- Project Info -->
+          <section class="card">
+            <div class="grid-2" style="align-items:end">
+              <div class="field-group">
+                <label class="field-label">Nome do Projeto</label>
+                <input class="input" id="project-name" />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Descrição Curta</label>
+                <input class="input" id="project-desc" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Modular Stage Cards -->
+          <section>
+            <div class="card-header">
+              <h2 class="card-title" style="font-size:16px">Etapas da Engenharia (ative ou desative conforme o projeto)</h2>
+              <span style="font-size:12px;color:var(--text-muted)">Salvo automaticamente em <code>stages.json</code></span>
+            </div>
+            <div class="grid-3" id="stages-grid"></div>
+          </section>
+
+          <!-- CLI Notes Inbox -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Caixa de Entrada para a CLI (Notas em Aberto)</h2>
+                <div style="font-size:12px;color:var(--text-muted)">
+                  Anotações deixadas em qualquer página ficam centralizadas aqui e nos JSONs para a CLI revisar.
+                </div>
+              </div>
+              <button class="btn sm" id="copy-cli-prompt">Copiar resumo para a CLI</button>
+            </div>
+            <div id="inbox-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script>
+    const {
+      escapeHtml, toast, loadSummary, saveStages,
+      renderSidebar, connectLiveSync, STATUS_LABELS
+    } = window.EngStudio;
+
+    let currentSummary = null;
+    let saveTimer = null;
+
+    async function refresh() {
+      currentSummary = await loadSummary();
+      const { manifest, stats, notes } = currentSummary;
+      renderSidebar(manifest, 'dashboard');
+
+      // Project fields
+      const nameInput = document.getElementById('project-name');
+      const descInput = document.getElementById('project-desc');
+      if (document.activeElement !== nameInput) nameInput.value = manifest.projectName || '';
+      if (document.activeElement !== descInput) descInput.value = manifest.description || '';
+
+      // Presets
+      const presetEl = document.getElementById('preset-buttons');
+      const presets = manifest.presets || {};
+      presetEl.innerHTML = Object.entries(presets)
+        .map(([key, p]) => `
+          <button class="btn sm ${manifest.preset === key ? 'primary' : ''}" data-preset="${escapeHtml(key)}">
+            ${escapeHtml(p.label)}
+          </button>
+        `).join('');
+
+      presetEl.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const key = btn.getAttribute('data-preset');
+          const activeIds = new Set(presets[key].stages || []);
+          manifest.preset = key;
+          manifest.stages.forEach((s) => { s.enabled = activeIds.has(s.id); });
+          await saveStages(manifest);
+          toast(`Preset "${presets[key].label}" aplicado!`);
+          refresh();
+        });
+      });
+
+      // Stage cards
+      const grid = document.getElementById('stages-grid');
+      grid.innerHTML = (manifest.stages || []).map((s) => {
+        const st = stats[s.id] || { count: 0, countLabel: 'itens', openNotes: 0 };
+        return `
+          <article class="stage-card ${s.enabled ? '' : 'disabled'}">
+            <div class="stage-card-top">
+              <div>
+                <div style="font-weight:700;font-size:15px">${escapeHtml(s.title)}</div>
+                <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-dim)">${escapeHtml(s.page)}</div>
+              </div>
+              <label class="switch" title="Ativar ou desativar etapa neste projeto">
+                <input type="checkbox" data-toggle-stage="${escapeHtml(s.id)}" ${s.enabled ? 'checked' : ''} />
+              </label>
+            </div>
+            <p class="stage-desc">${escapeHtml(s.description || '')}</p>
+            <div class="stage-meta">
+              <span class="badge ${s.mode === 'canvas' ? 'purple' : 'accent'}">
+                ${s.mode === 'canvas' ? 'Canvas Interativo' : 'Painel Estruturado'}
+              </span>
+              <span class="badge mono">${st.count} ${escapeHtml(st.countLabel)}</span>
+              ${st.edges ? `<span class="badge mono">${st.edges} conexões</span>` : ''}
+              ${st.openNotes ? `<span class="badge amber">${st.openNotes} nota(s)</span>` : ''}
+            </div>
+            <div class="stage-footer">
+              <select class="select compact" data-status-stage="${escapeHtml(s.id)}">
+                ${Object.entries(STATUS_LABELS).map(([val, lbl]) => `
+                  <option value="${val}" ${s.status === val ? 'selected' : ''}>${lbl}</option>
+                `).join('')}
+              </select>
+              <a class="btn sm ${s.enabled ? 'primary' : ''}" href="${escapeHtml(s.page)}">Abrir página →</a>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-toggle-stage]').forEach((cb) => {
+        cb.addEventListener('change', async () => {
+          const id = cb.getAttribute('data-toggle-stage');
+          const stage = manifest.stages.find((x) => x.id === id);
+          if (stage) {
+            stage.enabled = cb.checked;
+            manifest.preset = 'custom';
+            await saveStages(manifest);
+            refresh();
+          }
+        });
+      });
+
+      grid.querySelectorAll('[data-status-stage]').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          const id = sel.getAttribute('data-status-stage');
+          const stage = manifest.stages.find((x) => x.id === id);
+          if (stage) {
+            stage.status = sel.value;
+            await saveStages(manifest);
+            refresh();
+          }
+        });
+      });
+
+      // Inbox notes
+      const openNotes = (notes || []).filter((n) => n.status !== 'resolved');
+      const inboxEl = document.getElementById('inbox-list');
+      if (!openNotes.length) {
+        inboxEl.innerHTML = '<div class="empty-state">Nenhuma nota pendente para a CLI no momento.</div>';
+      } else {
+        inboxEl.innerHTML = openNotes.map((n) => `
+          <div class="note-item ${n.author === 'cli' ? 'from-cli' : ''}">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="badge accent">${escapeHtml(n.stageTitle)}</span>
+              ${n.target ? `<span class="badge mono">${escapeHtml(n.target)}</span>` : ''}
+              <span style="margin-left:auto"><a class="btn sm" href="${escapeHtml(n.stagePage)}">Ir para etapa →</a></span>
+            </div>
+            <div style="font-size:13px">${escapeHtml(n.text)}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function bindProjectMeta() {
+      const handler = () => {
+        if (!currentSummary) return;
+        currentSummary.manifest.projectName = document.getElementById('project-name').value;
+        currentSummary.manifest.description = document.getElementById('project-desc').value;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(async () => {
+          await saveStages(currentSummary.manifest);
+          renderSidebar(currentSummary.manifest, 'dashboard');
+        }, 300);
+      };
+      document.getElementById('project-name').addEventListener('input', handler);
+      document.getElementById('project-desc').addEventListener('input', handler);
+
+      document.getElementById('copy-cli-prompt').addEventListener('click', async () => {
+        const openNotes = (currentSummary?.notes || []).filter((n) => n.status !== 'resolved');
+        const text = openNotes.length
+          ? 'Revise minhas notas abertas no EngStudio:\n' +
+            openNotes.map((n) => `- [${n.stageId}] ${n.target ? `(${n.target}) ` : ''}${n.text}`).join('\n')
+          : 'Revise o estado atual das etapas no EngStudio.';
+        await navigator.clipboard?.writeText(text);
+        toast('Resumo copiado para colar na CLI!');
+      });
+    }
+
+    bindProjectMeta();
+    refresh();
+    connectLiveSync({
+      stageId: 'dashboard',
+      onDataChanged: refresh,
+      onStagesChanged: refresh,
+    });
+  </script>
+</body>
+</html>

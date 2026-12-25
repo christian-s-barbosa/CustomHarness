@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arquitetura &amp; ADRs — EngStudio</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">Arquitetura &amp; ADRs</span>
+          <select class="select compact" id="stage-status-select">
+            <option value="draft">Rascunho</option>
+            <option value="in_progress">Em progresso</option>
+            <option value="review">Em revisão</option>
+            <option value="approved">Aprovada</option>
+          </select>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn" id="toggle-cross-btn">Segurança &amp; UI/SEO (<span id="cross-count">0</span>)</button>
+          <button class="btn" id="toggle-adrs-btn">ADRs (<span id="adr-count">0</span>)</button>
+          <button class="btn" id="open-notes-btn">
+            Notas CLI <span class="badge amber" id="notes-count-badge" style="display:none">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="canvas-layout">
+        <div class="canvas-stage" id="canvas-stage">
+          <div class="canvas-toolbar">
+            <button class="btn sm" data-add="actor">+ Ator</button>
+            <button class="btn sm" data-add="frontend">+ Frontend</button>
+            <button class="btn sm primary" data-add="service">+ Serviço</button>
+            <button class="btn sm" data-add="database">+ Banco</button>
+            <button class="btn sm" data-add="external">+ Externo</button>
+            <span style="width:1px;height:20px;background:var(--border)"></span>
+            <button class="btn sm" id="btn-connect-mode">↗ Conectar</button>
+            <button class="btn sm" id="btn-layout">Organizar</button>
+            <button class="btn sm" id="btn-fit">Ajustar</button>
+            <button class="btn sm" id="btn-zout">−</button>
+            <span class="badge mono" id="zoom-label">100%</span>
+            <button class="btn sm" id="btn-zin">+</button>
+          </div>
+          <div class="canvas-world" id="canvas-world">
+            <svg class="canvas-edges-svg" id="canvas-svg"></svg>
+          </div>
+          <div class="canvas-hint">
+            Diagrama C4 interativo · Clique em ADRs no topo para registrar decisões arquiteturais
+          </div>
+        </div>
+        <aside class="inspector" id="inspector"></aside>
+      </div>
+
+      <!-- Collapsible Security & UI/UX/SEO Panel (D-14 / D-15) -->
+      <section class="sub-panel" id="cross-panel" style="display:none">
+        <div class="grid-2" style="gap:16px">
+          <div>
+            <div class="card-header">
+              <h3 class="card-title">UI/UX, Acessibilidade &amp; SEO (D-14)</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px" id="uxseo-list"></div>
+          </div>
+          <div>
+            <div class="card-header">
+              <h3 class="card-title">Arquitetura de Segurança &amp; Ameaças (D-15)</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px" id="security-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible ADRs Panel -->
+      <section class="sub-panel" id="adrs-panel" style="display:none">
+        <div class="card-header">
+          <h3 class="card-title">Decisões Arquiteturais (ADRs)</h3>
+          <button class="btn sm primary" id="add-adr-btn">+ Nova ADR</button>
+        </div>
+        <div class="grid-3" id="adrs-grid"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script src="/assets/canvas.js"></script>
+  <script>
+    const STAGE_ID = 'architecture';
+    const {
+      escapeHtml, toast, loadStages, loadStageData, saveStageData,
+      renderSidebar, mountNotesDrawer, setupTopbarStatus, connectLiveSync
+    } = window.EngStudio;
+
+    let stageData = { summary: '', nodes: [], edges: [], adrs: [], notes: [] };
+    let saveTimer = null;
+
+    const persist = (immediate = true) => {
+      clearTimeout(saveTimer);
+      if (immediate) return saveStageData(STAGE_ID, stageData);
+      saveTimer = setTimeout(() => saveStageData(STAGE_ID, stageData), 280);
+    };
+
+    const notesCtrl = mountNotesDrawer(
+      STAGE_ID,
+      () => stageData,
+      (updated) => { stageData = updated; persist(true); }
+    );
+
+    const engine = window.EngCanvas.createCanvasEngine({
+      stageEl: document.getElementById('canvas-stage'),
+      worldEl: document.getElementById('canvas-world'),
+      svgEl: document.getElementById('canvas-svg'),
+      inspectorEl: document.getElementById('inspector'),
+      kinds: [
+        { id: 'actor', label: 'Ator / Usuário' },
+        { id: 'frontend', label: 'Frontend / App', defaultTech: 'Web' },
+        { id: 'service', label: 'Serviço / API', defaultTech: 'Node.js' },
+        { id: 'database', label: 'Banco / Storage', defaultTech: 'SQL / JSON' },
+        { id: 'external', label: 'Sistema Externo', defaultTech: 'API' },
+      ],
+      defaultKind: 'service',
+      defaultEdgeLabel: 'HTTPS / JSON',
+      getData: () => stageData,
+      onSave: () => persist(true),
+    });
+
+    function renderAdrs() {
+      const adrs = stageData.adrs || [];
+      document.getElementById('adr-count').textContent = String(adrs.length);
+      const grid = document.getElementById('adrs-grid');
+      if (!adrs.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">Nenhuma ADR registrada ainda.</div>';
+        return;
+      }
+      grid.innerHTML = adrs.map((a) => `
+        <div class="req-card" data-adr-id="${escapeHtml(a.id)}">
+          <div class="req-card-head">
+            <span class="badge mono purple">${escapeHtml(a.code)}</span>
+            <select class="select compact" data-adr-field="status">
+              <option value="Proposta" ${a.status === 'Proposta' ? 'selected' : ''}>Proposta</option>
+              <option value="Aceita" ${a.status === 'Aceita' ? 'selected' : ''}>Aceita</option>
+              <option value="Substituída" ${a.status === 'Substituída' ? 'selected' : ''}>Substituída</option>
+            </select>
+            <button class="btn sm danger" data-del-adr="${escapeHtml(a.id)}">✕</button>
+          </div>
+          <input class="input" data-adr-field="title" style="font-weight:650" value="${escapeHtml(a.title || '')}" />
+          <textarea class="textarea" data-adr-field="decision" rows="2" placeholder="Decisão e justificativa...">${escapeHtml(a.decision || '')}</textarea>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('[data-adr-id]').forEach((card) => {
+        const id = card.getAttribute('data-adr-id');
+        const adr = stageData.adrs.find((x) => x.id === id);
+        card.querySelectorAll('[data-adr-field]').forEach((inp) => {
+          const f = inp.getAttribute('data-adr-field');
+          inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+            adr[f] = inp.value;
+            persist(false);
+          });
+        });
+        card.querySelector('[data-del-adr]')?.addEventListener('click', () => {
+          stageData.adrs = stageData.adrs.filter((x) => x.id !== id);
+          renderAdrs();
+          persist(true);
+        });
+      });
+    }
+
+    function renderCrossCutting() {
+      const uxSeo = Array.isArray(stageData.uxSeo) ? stageData.uxSeo : [];
+      const security = Array.isArray(stageData.security) ? stageData.security : [];
+      document.getElementById('cross-count').textContent = String(uxSeo.length + security.length);
+
+      const uxEl = document.getElementById('uxseo-list');
+      uxEl.innerHTML = uxSeo.length
+        ? uxSeo.map((u) => `
+          <div class="req-card">
+            <div class="req-card-head">
+              <span class="badge cyan">${escapeHtml(u.dimension || 'UI/UX')}</span>
+              ${u.ref ? `<span class="badge mono">${escapeHtml(u.ref)}</span>` : ''}
+            </div>
+            <div style="font-weight:650;font-size:13px">${escapeHtml(u.decision || '')}</div>
+            <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(u.impact || '')}</div>
+          </div>
+        `).join('')
+        : '<div class="empty-state">Nenhuma decisão de UI/UX, Acessibilidade ou SEO registrada em <code>uxSeo</code>.</div>';
+
+      const secEl = document.getElementById('security-list');
+      secEl.innerHTML = security.length
+        ? security.map((s) => `
+          <div class="req-card">
+            <div class="req-card-head">
+              <span class="badge rose">${escapeHtml(s.threat || 'Ameaça')}</span>
+              ${s.ref ? `<span class="badge mono">${escapeHtml(s.ref)}</span>` : ''}
+            </div>
+            <div style="font-weight:650;font-size:13px">${escapeHtml(s.control || '')}</div>
+            ${s.boundary ? `<div style="font-size:12px;color:var(--text-muted)">Fronteira: ${escapeHtml(s.boundary)}</div>` : ''}
+          </div>
+        `).join('')
+        : '<div class="empty-state">Nenhum controle de segurança registrado em <code>security</code>.</div>';
+    }
+
+    document.getElementById('toggle-cross-btn').addEventListener('click', () => {
+      const p = document.getElementById('cross-panel');
+      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('toggle-adrs-btn').addEventListener('click', () => {
+      const p = document.getElementById('adrs-panel');
+      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('add-adr-btn').addEventListener('click', () => {
+      stageData.adrs = stageData.adrs || [];
+      const code = `ADR-${String(stageData.adrs.length + 1).padStart(2, '0')}`;
+      stageData.adrs.unshift({
+        id: 'adr-' + Date.now(),
+        code,
+        title: 'Nova decisão arquitetural',
+        decision: '',
+        status: 'Proposta',
+      });
+      renderAdrs();
+      persist(true);
+      toast(`${code} criada.`);
+    });
+
+    document.querySelectorAll('[data-add]').forEach((btn) => {
+      btn.addEventListener('click', () => engine.addNode(btn.getAttribute('data-add')));
+    });
+    document.getElementById('btn-connect-mode').addEventListener('click', () => engine.toggleConnectMode());
+    document.getElementById('btn-layout').addEventListener('click', () => engine.autoLayout());
+    document.getElementById('btn-fit').addEventListener('click', () => engine.fitToView());
+    document.getElementById('btn-zin').addEventListener('click', () => engine.zoomIn());
+    document.getElementById('btn-zout').addEventListener('click', () => engine.zoomOut());
+
+    async function loadAll(fit = false) {
+      const [manifest, data] = await Promise.all([loadStages(), loadStageData(STAGE_ID)]);
+      stageData = data;
+      renderSidebar(manifest, STAGE_ID);
+      setupTopbarStatus(manifest, STAGE_ID);
+      engine.render();
+      renderAdrs();
+      renderCrossCutting();
+      notesCtrl.renderNotes();
+      if (fit) setTimeout(() => engine.fitToView(), 40);
+    }
+
+    loadAll(true);
+    connectLiveSync({
+      stageId: STAGE_ID,
+      onDataChanged: async () => {
+        stageData = await loadStageData(STAGE_ID);
+        engine.render();
+        renderAdrs();
+        renderCrossCutting();
+        notesCtrl.renderNotes();
+      },
+      onStagesChanged: async () => {
+        const m = await loadStages();
+        renderSidebar(m, STAGE_ID);
+        setupTopbarStatus(m, STAGE_ID);
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "tasks": [
+    {
+      "id": "ex-t1",
+      "title": "Configurar projeto e testes iniciais",
+      "detail": "Definir spec, estrutura de pastas e pipeline verificar.",
+      "req": "RF-01",
+      "priority": "Alta",
+      "column": "todo"
+    }
+  ],
+  "tests": [
+    {
+      "id": "ex-tst-1",
+      "title": "Testes unitários e de segurança",
+      "scenario": "Validar regras de domínio, contratos e varredura de segredos/dependências.",
+      "status": "pending"
+    }
+  ],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

@@ -1,0 +1,23 @@
+{
+  "summary": "Exemplo de mapa de telas. Defina htmlFile (ex.: /screens/home.html) para visualizar protótipos HTML reais.",
+  "nodes": [
+    {
+      "id": "ex-w1",
+      "kind": "screen",
+      "title": "Home",
+      "tech": "/",
+      "previewUrl": "",
+      "description": "Tela inicial de exemplo.",
+      "x": 80,
+      "y": 100,
+      "blocks": [
+        { "type": "navbar", "label": "Topo + Navegação" },
+        { "type": "hero", "label": "Apresentação Principal" },
+        { "type": "cards", "label": "Grade de Destaques" }
+      ]
+    }
+  ],
+  "edges": [],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

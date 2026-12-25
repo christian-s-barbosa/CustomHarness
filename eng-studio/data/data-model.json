@@ -1,0 +1,22 @@
+{
+  "summary": "Exemplo de modelagem de dados.",
+  "nodes": [
+    {
+      "id": "ex-d1",
+      "kind": "entity",
+      "title": "items",
+      "tech": "Tabela Exemplo",
+      "description": "Entidade principal do exemplo.",
+      "x": 80,
+      "y": 80,
+      "fields": [
+        { "name": "id", "type": "UUID", "key": "PK" },
+        { "name": "title", "type": "TEXT", "key": "" },
+        { "name": "created_at", "type": "TIMESTAMP", "key": "" }
+      ]
+    }
+  ],
+  "edges": [],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

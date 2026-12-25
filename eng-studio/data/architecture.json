@@ -1,0 +1,41 @@
+{
+  "summary": "Exemplo de diagrama C4, ADRs, UI/UX/SEO (D-14) e Segurança (D-15).",
+  "nodes": [
+    { "id": "ex-a1", "kind": "actor", "title": "Usuário", "tech": "Browser", "description": "Acessa aplicação web.", "x": 40, "y": 120 },
+    { "id": "ex-a2", "kind": "frontend", "title": "Web App", "tech": "SSR / SPA", "description": "Interface acessível e responsiva.", "x": 320, "y": 120 },
+    { "id": "ex-a3", "kind": "service", "title": "API", "tech": "REST / JSON", "description": "Regras de negócio e segurança.", "x": 620, "y": 120 },
+    { "id": "ex-a4", "kind": "database", "title": "Banco de Dados", "tech": "SQL / NoSQL", "description": "Persistência principal.", "x": 920, "y": 120 }
+  ],
+  "edges": [
+    { "id": "ex-ae1", "from": "ex-a1", "to": "ex-a2", "label": "HTTPS" },
+    { "id": "ex-ae2", "from": "ex-a2", "to": "ex-a3", "label": "JSON" },
+    { "id": "ex-ae3", "from": "ex-a3", "to": "ex-a4", "label": "Query" }
+  ],
+  "adrs": [
+    {
+      "id": "ex-adr-1",
+      "code": "ADR-01",
+      "title": "Separação em camadas com fronteiras explícitas",
+      "decision": "Isolar domínio puro de adaptadores de infraestrutura e apresentação.",
+      "status": "Proposta"
+    }
+  ],
+  "uxSeo": [
+    {
+      "dimension": "UI/UX & A11y",
+      "ref": "D-14",
+      "decision": "Tokens semânticos em DESIGN.md com contraste WCAG 2.1 AA.",
+      "impact": "Consistência visual e navegação por teclado."
+    }
+  ],
+  "security": [
+    {
+      "threat": "Entrada não confiável",
+      "ref": "D-15",
+      "control": "Validação de schema nas bordas + segredos fora do repositório.",
+      "boundary": "API -> Domínio"
+    }
+  ],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

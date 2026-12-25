@@ -1,0 +1,14 @@
+{
+  "summary": "Fluxo de exemplo do EngStudio.",
+  "nodes": [
+    { "id": "ex-f1", "kind": "start", "title": "Entrada do Usuário", "tech": "Browser", "description": "Requisição inicial.", "x": 40, "y": 120 },
+    { "id": "ex-f2", "kind": "step", "title": "Validação & Serviço", "tech": "API", "description": "Valida schema e regras de negócio.", "x": 380, "y": 120 },
+    { "id": "ex-f3", "kind": "step", "title": "Persistência", "tech": "Banco", "description": "Grava e retorna DTO.", "x": 720, "y": 120 }
+  ],
+  "edges": [
+    { "id": "ex-fe1", "from": "ex-f1", "to": "ex-f2", "label": "HTTPS" },
+    { "id": "ex-fe2", "from": "ex-f2", "to": "ex-f3", "label": "salva" }
+  ],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

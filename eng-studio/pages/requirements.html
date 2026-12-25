@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Requisitos &amp; Escopo — EngStudio</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">Requisitos &amp; Escopo</span>
+          <select class="select compact" id="stage-status-select">
+            <option value="draft">Rascunho</option>
+            <option value="in_progress">Em progresso</option>
+            <option value="review">Em revisão</option>
+            <option value="approved">Aprovada</option>
+          </select>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" id="add-req-btn">+ Novo Requisito</button>
+          <button class="btn" id="open-notes-btn">
+            Notas CLI <span class="badge amber" id="notes-count-badge" style="display:none">0</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="container-wide" style="display:flex;flex-direction:column;gap:18px">
+          <!-- Problem & Goals -->
+          <section class="grid-2">
+            <div class="card field-group">
+              <label class="field-label">Problema / Contexto</label>
+              <textarea class="textarea" id="problem-input" rows="3" placeholder="Qual dor este sistema resolve?"></textarea>
+            </div>
+            <div class="card field-group">
+              <label class="field-label">Objetivos &amp; Critérios de Sucesso</label>
+              <textarea class="textarea" id="goals-input" rows="3" placeholder="Como saberemos que a solução funcionou?"></textarea>
+            </div>
+          </section>
+
+          <!-- Filter & Search -->
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div class="tabs" id="cat-tabs">
+              <button class="tab-btn active" data-cat="all">Todos</button>
+              <button class="tab-btn" data-cat="RF">Funcionais (RF)</button>
+              <button class="tab-btn" data-cat="RNF">Não-Funcionais (RNF)</button>
+              <button class="tab-btn" data-cat="RN">Regras de Negócio (RN)</button>
+              <button class="tab-btn" data-cat="OUT">Fora de Escopo</button>
+            </div>
+            <input class="input" id="search-input" style="max-width:280px" placeholder="Filtrar por código ou texto..." />
+          </div>
+
+          <!-- Items List -->
+          <section class="grid-2" id="req-grid"></section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+  <script>
+    const STAGE_ID = 'requirements';
+    const {
+      escapeHtml, toast, loadStages, loadStageData, saveStageData,
+      renderSidebar, mountNotesDrawer, setupTopbarStatus, connectLiveSync
+    } = window.EngStudio;
+
+    let stageData = { problem: '', goals: '', items: [], notes: [] };
+    let activeCat = 'all';
+    let searchQuery = '';
+    let saveTimer = null;
+
+    function persist(immediate = false) {
+      clearTimeout(saveTimer);
+      if (immediate) return saveStageData(STAGE_ID, stageData);
+      saveTimer = setTimeout(() => saveStageData(STAGE_ID, stageData), 280);
+    }
+
+    const notesCtrl = mountNotesDrawer(
+      STAGE_ID,
+      () => stageData,
+      (updated) => { stageData = updated; persist(true); }
+    );
+
+    const CAT_BADGE = { RF: 'accent', RNF: 'cyan', RN: 'purple', OUT: 'rose' };
+    const PRIO_BADGE = { Alta: 'rose', Média: 'amber', Baixa: 'green' };
+
+    function render() {
+      const probEl = document.getElementById('problem-input');
+      const goalsEl = document.getElementById('goals-input');
+      if (document.activeElement !== probEl) probEl.value = stageData.problem || '';
+      if (document.activeElement !== goalsEl) goalsEl.value = stageData.goals || '';
+
+      const grid = document.getElementById('req-grid');
+      const filtered = (stageData.items || []).filter((item) => {
+        if (activeCat !== 'all' && item.category !== activeCat) return false;
+        if (searchQuery) {
+          const hay = `${item.code} ${item.title} ${item.description}`.toLowerCase();
+          if (!hay.includes(searchQuery)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty-state card" style="grid-column:1/-1">Nenhum item nesta categoria. Clique em "+ Novo Requisito" ou peça para a CLI gerar.</div>';
+      } else {
+        grid.innerHTML = filtered.map((item) => `
+          <article class="req-card" data-id="${escapeHtml(item.id)}">
+            <div class="req-card-head">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="badge mono ${CAT_BADGE[item.category] || 'accent'}">${escapeHtml(item.code)}</span>
+                <select class="select compact" data-field="category">
+                  <option value="RF" ${item.category === 'RF' ? 'selected' : ''}>RF</option>
+                  <option value="RNF" ${item.category === 'RNF' ? 'selected' : ''}>RNF</option>
+                  <option value="RN" ${item.category === 'RN' ? 'selected' : ''}>RN</option>
+                  <option value="OUT" ${item.category === 'OUT' ? 'selected' : ''}>Fora</option>
+                </select>
+                <select class="select compact" data-field="priority">
+                  <option value="Alta" ${item.priority === 'Alta' ? 'selected' : ''}>Alta</option>
+                  <option value="Média" ${item.priority === 'Média' ? 'selected' : ''}>Média</option>
+                  <option value="Baixa" ${item.priority === 'Baixa' ? 'selected' : ''}>Baixa</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <select class="select compact" data-field="status">
+                  <option value="Proposto" ${item.status === 'Proposto' ? 'selected' : ''}>Proposto</option>
+                  <option value="Em dúvida" ${item.status === 'Em dúvida' ? 'selected' : ''}>Em dúvida</option>
+                  <option value="Aprovado" ${item.status === 'Aprovado' ? 'selected' : ''}>Aprovado</option>
+                </select>
+                <button class="btn sm danger" data-delete="${escapeHtml(item.id)}" title="Excluir">✕</button>
+              </div>
+            </div>
+            <input class="input" data-field="title" style="font-weight:650" value="${escapeHtml(item.title || '')}" placeholder="Título do requisito" />
+            <textarea class="textarea" data-field="description" rows="2" placeholder="Detalhamento e critérios de aceitação...">${escapeHtml(item.description || '')}</textarea>
+          </article>
+        `).join('');
+
+        grid.querySelectorAll('.req-card').forEach((card) => {
+          const id = card.getAttribute('data-id');
+          const item = stageData.items.find((x) => x.id === id);
+          if (!item) return;
+
+          card.querySelectorAll('[data-field]').forEach((input) => {
+            const field = input.getAttribute('data-field');
+            const evName = input.tagName === 'SELECT' ? 'change' : 'input';
+            input.addEventListener(evName, () => {
+              item[field] = input.value;
+              persist();
+            });
+          });
+
+          card.querySelector('[data-delete]')?.addEventListener('click', () => {
+            stageData.items = stageData.items.filter((x) => x.id !== id);
+            render();
+            persist(true);
+          });
+        });
+      }
+
+      notesCtrl.renderNotes();
+    }
+
+    async function loadAll() {
+      const [manifest, data] = await Promise.all([loadStages(), loadStageData(STAGE_ID)]);
+      stageData = data;
+      renderSidebar(manifest, STAGE_ID);
+      setupTopbarStatus(manifest, STAGE_ID);
+      render();
+    }
+
+    document.getElementById('problem-input').addEventListener('input', (e) => {
+      stageData.problem = e.target.value;
+      persist();
+    });
+    document.getElementById('goals-input').addEventListener('input', (e) => {
+      stageData.goals = e.target.value;
+      persist();
+    });
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      render();
+    });
+
+    document.querySelectorAll('#cat-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#cat-tabs .tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCat = btn.getAttribute('data-cat');
+        render();
+      });
+    });
+
+    document.getElementById('add-req-btn').addEventListener('click', () => {
+      const cat = activeCat === 'all' ? 'RF' : activeCat;
+      const count = (stageData.items || []).filter((i) => i.category === cat).length + 1;
+      const code = `${cat}-${String(count).padStart(2, '0')}`;
+      stageData.items = stageData.items || [];
+      stageData.items.unshift({
+        id: 'req-' + Date.now(),
+        code,
+        category: cat,
+        title: 'Novo requisito',
+        description: '',
+        priority: 'Média',
+        status: 'Proposto',
+      });
+      render();
+      persist(true);
+      toast(`${code} adicionado.`);
+    });
+
+    loadAll();
+    connectLiveSync({
+      stageId: STAGE_ID,
+      onDataChanged: async () => {
+        stageData = await loadStageData(STAGE_ID);
+        render();
+      },
+      onStagesChanged: async () => {
+        const m = await loadStages();
+        renderSidebar(m, STAGE_ID);
+        setupTopbarStatus(m, STAGE_ID);
+      },
+    });
+  </script>
+</body>
+</html>

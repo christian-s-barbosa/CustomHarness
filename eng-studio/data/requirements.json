@@ -1,0 +1,26 @@
+{
+  "problem": "Exemplo genérico de requisitos no EngStudio. Use --project <Nome> para trabalhar nos dados reais de um projeto.",
+  "goals": "Demonstrar RF, RNF (incluindo Segurança, Acessibilidade e SEO), RN e fora de escopo.",
+  "items": [
+    {
+      "id": "ex-rf-01",
+      "code": "RF-01",
+      "category": "RF",
+      "title": "Listagem e visualização de itens",
+      "description": "Exibir recursos públicos com filtro e paginação.",
+      "priority": "Alta",
+      "status": "Rascunho"
+    },
+    {
+      "id": "ex-rnf-01",
+      "code": "RNF-01",
+      "category": "RNF",
+      "title": "Segurança, Acessibilidade (WCAG AA) e SEO",
+      "description": "Validação de entrada nas bordas, contraste >= 4,5:1, navegação por teclado e metadados semânticos.",
+      "priority": "Alta",
+      "status": "Rascunho"
+    }
+  ],
+  "notes": [],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}
